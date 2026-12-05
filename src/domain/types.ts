@@ -40,6 +40,20 @@ export interface IncomeExpenseTx extends BaseTx {
   categoryId: string
   method: PaymentMethod
   details: string
+  /** Present only on salary records created from the Salary page. */
+  salary?: SalaryMeta
+}
+
+export type SalaryType = 'bank' | 'cash'
+/** Bank salary is always PLN, cash salary is always EUR. */
+export const SALARY_CURRENCY: Record<SalaryType, Currency> = { bank: 'PLN', cash: 'EUR' }
+
+export interface SalaryMeta {
+  source: 'salary'
+  type: SalaryType
+  /** Exact local moment of recording, ISO 8601 with the user's UTC offset. */
+  at: string
+  userId: string
 }
 
 /** Moving money into / out of a wallet without it being income or expense. */
@@ -129,6 +143,9 @@ export interface Settings {
   decorations: boolean
   /** Optional personal picture shown instead of the bow logo (small JPEG data URL). */
   avatar: string
+  /** Fixed salary amounts used by the Salary buttons ('' until configured). */
+  salaryBank: string
+  salaryCash: string
   demoMode: boolean
   cloudSync: boolean
   updatedAt: number

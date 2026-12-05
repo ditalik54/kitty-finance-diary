@@ -16,12 +16,19 @@ const isCur = (c: unknown) => typeof c === 'string' && (CURRENCIES as readonly s
 const isNum = (v: unknown) => typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v)
 const isStr = (v: unknown) => typeof v === 'string'
 
+function checkSalary(t: Record<string, unknown>): boolean {
+  const s = t.salary as Record<string, unknown> | undefined
+  if (s === undefined) return true
+  if (t.kind !== 'income' || !s || s.source !== 'salary' || !isStr(s.at) || !isStr(s.userId)) return false
+  return (s.type === 'bank' && t.currency === 'PLN') || (s.type === 'cash' && t.currency === 'EUR')
+}
+
 function checkTx(t: Record<string, unknown>): boolean {
   if (!isStr(t.id) || !isStr(t.date) || !isValidISO(t.date as string) || typeof t.createdAt !== 'number') return false
   switch (t.kind) {
     case 'income':
     case 'expense':
-      return isCur(t.currency) && isNum(t.amount) && isNum(t.rateToPln) && isStr(t.categoryId)
+      return isCur(t.currency) && isNum(t.amount) && isNum(t.rateToPln) && isStr(t.categoryId) && checkSalary(t)
     case 'deposit':
     case 'withdrawal':
       return isCur(t.currency) && isNum(t.amount)

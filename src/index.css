@@ -103,6 +103,25 @@ button {
 }
 
 @layer components {
+  .salary-btn {
+    position: relative;
+    overflow: hidden;
+    color: #fff;
+    background: linear-gradient(150deg, #ec3d97 0%, #d41b7c 55%, #b8126a 100%);
+    box-shadow: 0 2px 4px rgb(184 18 106 / 0.18), 0 18px 32px -16px rgb(212 27 124 / 0.65);
+    transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+  }
+  .salary-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(90% 70% at 100% 0%, rgb(255 255 255 / .22), transparent 60%);
+    pointer-events: none;
+  }
+  .salary-btn:hover { filter: brightness(1.05); }
+  .salary-btn:active { transform: scale(.985); }
+  .salary-btn:disabled { filter: saturate(.7) brightness(.95); cursor: progress; }
+
 /* 16px inputs keep iOS from zooming on focus */
 .field {
   width: 100%;

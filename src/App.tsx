@@ -17,6 +17,8 @@ import { ExchangeForm } from './features/exchange/ExchangeForm'
 import { DebtForm } from './features/debts/DebtForm'
 import { RepayForm } from './features/debts/RepayForm'
 import { DebtProfile } from './features/debts/DebtProfile'
+import { SalaryAmountForm, SalaryEditForm } from './features/salary/SalaryForms'
+import { SalaryPage } from './features/salary/SalaryPage'
 import { CategoryManager } from './features/settings/CategoryManager'
 
 function useTheme() {
@@ -48,6 +50,8 @@ function SheetHost() {
           case 'repay': return <RepayForm key={s.key} debtId={s.debtId} tx={s.tx} onClose={close} />
           case 'debtProfile': return <DebtProfile key={s.key} debtId={s.debtId} onClose={close} />
           case 'categories': return <CategoryManager key={s.key} onClose={close} />
+          case 'salaryAmount': return <SalaryAmountForm key={s.key} type={s.type} onClose={close} />
+          case 'salaryEdit': return <SalaryEditForm key={s.key} tx={s.tx} onClose={close} />
         }
       })}
     </>
@@ -97,7 +101,7 @@ export default function App() {
     )
   }
 
-  const Page = { dashboard: Dashboard, wallets: WalletsPage, money: MoneyPage, exchange: ExchangePage, debts: DebtsPage, history: HistoryPage, preferences: SettingsPage }[route]
+  const Page = { dashboard: Dashboard, salary: SalaryPage, wallets: WalletsPage, money: MoneyPage, exchange: ExchangePage, debts: DebtsPage, history: HistoryPage, preferences: SettingsPage }[route]
   return (
     <>
       <Shell route={route}>

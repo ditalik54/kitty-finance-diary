@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import type { AppData, Category, Debt, Settings, Transaction } from '../domain/types'
+import type { AppData, Category, Debt, IncomeExpenseTx, SalaryType, Settings, Transaction } from '../domain/types'
+import { buildSalaryTx } from '../domain/salary'
 import { defaultCategories, defaultSettings, LEGACY_CATEGORY_NAMES } from '../domain/defaults'
 import { validateChange } from '../domain/ledger'
 import { demoData } from '../domain/demo'
@@ -36,7 +37,13 @@ interface Actions {
   disableSync(): Promise<void>
   syncNow(): Promise<void>
   refreshRates(): Promise<void>
+  recordSalary(type: SalaryType): Promise<IncomeExpenseTx>
 }
+
+/** Who recorded a salary: the signed-in cloud account when there is one, otherwise this device. */
+export const currentUserId = () => cloudUserId || deviceId
+let cloudUserId = ''
+export const setCloudUserId = (id: string) => { cloudUserId = id }
 
 const emptyData = (): AppData => ({ transactions: [], debts: [], categories: defaultCategories(), settings: defaultSettings() })
 
@@ -115,6 +122,12 @@ export const useStore = create<State & Actions>((set, get) => {
       } catch (e) {
         set({ ready: true, loadError: e instanceof Error ? e.message : 'Не вдалося відкрити сховище' })
       }
+    },
+
+    async recordSalary(type) {
+      const tx = buildSalaryTx(get().data, type, currentUserId(), crypto.randomUUID())
+      await commit([{ type: 'put', store: 'transactions', value: tx }])
+      return tx
     },
 
     saveTransaction: (tx) => commit([{ type: 'put', store: 'transactions', value: { ...tx, updatedAt: Date.now() } }]),

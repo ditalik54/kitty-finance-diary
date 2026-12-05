@@ -1,3 +1,4 @@
+import { isSalary } from '../domain/salary'
 import { useRef, useState } from 'react'
 import { CURRENCIES, type Currency, type Transaction } from '../domain/types'
 import { Segmented } from '../components/ui'
@@ -67,6 +68,7 @@ export function useRecordActions() {
     switch (tx.kind) {
       case 'income':
       case 'expense':
+        if (isSalary(tx)) return open({ kind: 'salaryEdit', tx })
         return open({ kind: 'incomeExpense', mode: tx.kind, tx })
       case 'deposit':
       case 'withdrawal':

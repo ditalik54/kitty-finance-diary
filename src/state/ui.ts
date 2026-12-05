@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Currency, Debt, DebtDirection, DebtPaymentTx, ExchangeTx, IncomeExpenseTx, AdjustmentTx, WalletMoveTx } from '../domain/types'
+import type { Currency, Debt, DebtDirection, DebtPaymentTx, ExchangeTx, IncomeExpenseTx, AdjustmentTx, WalletMoveTx, SalaryType } from '../domain/types'
 
 export type Sheet =
   | { kind: 'incomeExpense'; mode: 'income' | 'expense'; tx?: IncomeExpenseTx }
@@ -9,6 +9,8 @@ export type Sheet =
   | { kind: 'repay'; debtId?: string; tx?: DebtPaymentTx }
   | { kind: 'debtProfile'; debtId: string }
   | { kind: 'categories' }
+  | { kind: 'salaryAmount'; type: SalaryType }
+  | { kind: 'salaryEdit'; tx: IncomeExpenseTx }
 
 export interface ConfirmRequest {
   title: string

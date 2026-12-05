@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeftRight, BookOpen, HandCoins, Home, MoreHorizontal, Plus, Settings, Wallet, ReceiptText, X, CheckCircle2, AlertCircle, Info } from 'lucide-react'
+import { Coins, ArrowLeftRight, BookOpen, HandCoins, Home, MoreHorizontal, Plus, Settings, Wallet, ReceiptText, X, CheckCircle2, AlertCircle, Info } from 'lucide-react'
 import { Bow, Button, Decor, IconButton, Modal, cx } from '../ui'
 import { navigate, type Route } from '../../state/route'
 import { useUi } from '../../state/ui'
@@ -9,6 +9,7 @@ import { PictureDialog } from '../../features/settings/PictureDialog'
 
 const NAV: { route: Route; label: string; short: string; icon: typeof Home }[] = [
   { route: 'dashboard', label: 'Головна', short: 'Головна', icon: Home },
+  { route: 'salary', label: 'Зарплата', short: 'Зарплата', icon: Coins },
   { route: 'wallets', label: 'Гаманці', short: 'Гаманці', icon: Wallet },
   { route: 'money', label: 'Витрати та доходи', short: 'Витрати', icon: ReceiptText },
   { route: 'exchange', label: 'Обмін валют', short: 'Обмін', icon: ArrowLeftRight },
@@ -39,7 +40,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const open = useUi((s) => s.open)
   const demo = useStore((s) => s.data.settings.demoMode)
   const storageKind = useStore((s) => s.storageKind)
-  const mobileMain: Route[] = ['dashboard', 'money', 'exchange', 'debts']
+  const mobileMain: Route[] = ['dashboard', 'salary', 'money', 'exchange', 'debts']
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
@@ -91,14 +92,14 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
 
       {/* Mobile bottom navigation */}
       <nav aria-label="Головне меню" className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/92 backdrop-blur-md border-t border-line safe-bottom">
-        <div className="grid grid-cols-5 px-1 pt-1.5">
+        <div className="grid grid-cols-6 px-0.5 pt-1.5">
           {NAV.filter((n) => mobileMain.includes(n.route)).map((n) => (
-            <a key={n.route} href={`#${n.route}`} onClick={(e) => { e.preventDefault(); navigate(n.route) }} aria-current={route === n.route ? 'page' : undefined} className={cx('flex flex-col items-center gap-0.5 min-h-12 justify-center rounded-xl text-[11px] font-semibold', route === n.route ? 'text-rose' : 'text-muted')}>
+            <a key={n.route} href={`#${n.route}`} onClick={(e) => { e.preventDefault(); navigate(n.route) }} aria-current={route === n.route ? 'page' : undefined} className={cx('flex flex-col items-center gap-0.5 min-h-12 justify-center rounded-xl text-[10.5px] font-semibold min-w-0', route === n.route ? 'text-rose' : 'text-muted')}>
               <n.icon size={21} strokeWidth={route === n.route ? 2.1 : 1.7} />
               {n.short}
             </a>
           ))}
-          <button type="button" onClick={() => setMore(true)} className={cx('flex flex-col items-center gap-0.5 min-h-12 justify-center rounded-xl text-[11px] font-semibold', !mobileMain.includes(route) ? 'text-rose' : 'text-muted')}>
+          <button type="button" onClick={() => setMore(true)} className={cx('flex flex-col items-center gap-0.5 min-h-12 justify-center rounded-xl text-[10.5px] font-semibold min-w-0', !mobileMain.includes(route) ? 'text-rose' : 'text-muted')}>
             <MoreHorizontal size={21} strokeWidth={1.7} />
             Ще
           </button>

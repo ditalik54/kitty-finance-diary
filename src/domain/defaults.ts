@@ -57,6 +57,8 @@ export function defaultSettings(): Settings {
     theme: 'light',
     decorations: true,
     avatar: '',
+    salaryBank: '',
+    salaryCash: '',
     demoMode: false,
     cloudSync: false,
     updatedAt: 0,
@@ -77,3 +79,5 @@ export const KIND_LABELS = {
 } as const
 
 export type HistoryKind = keyof typeof KIND_LABELS
+
+export const CATEGORY_SALARY_ID = 'inc-salary'

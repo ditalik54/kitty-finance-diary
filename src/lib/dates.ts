@@ -81,3 +81,23 @@ export function lastMonths(n: number, now = new Date()): string[] {
 export function daysBetween(a: ISODate, b: ISODate): number {
   return Math.round((fromISO(b).getTime() - fromISO(a).getTime()) / 86400000)
 }
+
+/** Local wall-clock moment with its UTC offset, e.g. 2026-12-05T16:51:46+01:00. */
+export function localStamp(d: Date = new Date()): string {
+  const off = -d.getTimezoneOffset()
+  const sign = off >= 0 ? '+' : '-'
+  const a = Math.abs(off)
+  return `${toISO(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`
+}
+
+/** 'HH:MM' from a localStamp (the wall-clock time it was recorded at). */
+export const stampTime = (s: string): string => s.slice(11, 16)
+
+/** Rebuilds a stamp for a new local date and HH:MM, keeping the seconds where possible. */
+export function restamp(date: ISODate, time: string, prev?: string): string {
+  const [h, m] = time.split(':').map(Number)
+  const sec = prev && prev.slice(11, 16) === time ? Number(prev.slice(17, 19)) || 0 : 0
+  const d = fromISO(date)
+  d.setHours(h || 0, m || 0, sec, 0)
+  return localStamp(d)
+}

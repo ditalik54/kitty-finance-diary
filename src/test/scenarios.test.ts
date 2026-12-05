@@ -168,3 +168,49 @@ describe('legacy English category names', () => {
     expect(S().data.categories.map((c) => c.name)).toEqual(['Продукти', 'Groceries'])
   })
 })
+
+describe('salary', () => {
+  it('records bank (PLN) and cash (EUR) salary with exact time, edits and deletes correctly', async () => {
+    const { IndexedDbAdapter } = await import('../storage/indexeddb')
+    const { isSalary } = await import('../domain/salary')
+    __resetStoreForTests()
+    await S().init(await IndexedDbAdapter.open('salary-test'))
+    await expect(S().recordSalary('bank')).rejects.toThrow(/суму/)
+    await S().updateSettings({ salaryBank: '6500.00', salaryCash: '400.00' })
+    const a = await S().recordSalary('bank')
+    const b = await S().recordSalary('cash')
+    await S().recordSalary('cash')
+    expect(bal()).toEqual({ PLN: '6500.00', USD: '0.00', EUR: '800.00' })
+    expect(a.currency).toBe('PLN')
+    expect(b.currency).toBe('EUR')
+    expect(b.categoryId).toBe('inc-salary')
+    expect(a.salary?.at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/)
+    expect(a.salary?.at.slice(0, 10)).toBe(today())
+    expect(a.salary?.userId).toBeTruthy()
+    expect(new Set(S().data.transactions.map((t) => t.id)).size).toBe(3)
+
+    // A new fixed amount affects only future records.
+    await S().updateSettings({ salaryBank: '7000.00' })
+    expect(S().data.transactions.find((t) => t.id === a.id)).toMatchObject({ amount: '6500.00' })
+    await S().recordSalary('bank')
+    expect(bal().PLN).toBe('13500.00')
+
+    // Editing an old record never changes the configured amount.
+    await S().saveTransaction({ ...a, amount: '6000.00' })
+    expect(S().data.settings.salaryBank).toBe('7000.00')
+    expect(bal().PLN).toBe('13000.00')
+
+    // Deleting reverses its effect on the wallet.
+    await S().deleteTransaction(b.id)
+    expect(bal().EUR).toBe('400.00')
+
+    // Counted once as income in reports, EUR converted to PLN at the recorded rate.
+    const s = periodSummary(pnlItems(S().data), presetRange('month'), S().data.categories)
+    const eurRate = Number(S().data.settings.rates.EUR)
+    expect(s.income.toFixed(2)).toBe((13000 + 400 * eurRate).toFixed(2))
+    expect(S().data.transactions.filter(isSalary)).toHaveLength(3)
+
+    // Survives a backup round-trip.
+    expect(parseBackup(JSON.stringify(makeBackup(S().data))).transactions.filter(isSalary)).toHaveLength(3)
+  })
+})
