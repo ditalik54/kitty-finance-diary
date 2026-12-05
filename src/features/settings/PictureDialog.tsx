@@ -3,7 +3,8 @@ import { ImagePlus, Trash2 } from 'lucide-react'
 import { Bow, Button, Modal } from '../../components/ui'
 import { useStore } from '../../state/store'
 import { errorMessage, useUi } from '../../state/ui'
-import { fileToAvatar } from '../../lib/image'
+import { loadImage } from '../../lib/image'
+import { PhotoEditor } from './PhotoEditor'
 
 /** Choose, replace or remove the personal picture shown in place of the bow logo. */
 export function AvatarPicker() {
@@ -12,13 +13,13 @@ export function AvatarPicker() {
   const toast = useUi((s) => s.toast)
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState<HTMLImageElement | null>(null)
 
   const pick = async (file: File | undefined) => {
     if (!file) return
     setBusy(true)
     try {
-      await updateSettings({ avatar: await fileToAvatar(file) })
-      toast('Заставку оновлено')
+      setEditing(await loadImage(file))
     } catch (e) {
       toast(errorMessage(e), 'error')
     } finally {
@@ -42,8 +43,18 @@ export function AvatarPicker() {
           </Button>
         )}
       </div>
+      {editing && (
+        <PhotoEditor
+          img={editing}
+          onCancel={() => setEditing(null)}
+          onSave={(url) => {
+            setEditing(null)
+            updateSettings({ avatar: url }).then(() => toast('Заставку оновлено'), (e) => toast(errorMessage(e), 'error'))
+          }}
+        />
+      )}
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
-      <p className="basis-full text-[13px] text-faint">Фото обрізається до квадрата й зберігається лише на цьому пристрої (і в резервній копії).</p>
+      <p className="basis-full text-[13px] text-faint">Після вибору фото можна пересунути, збільшити й повернути. Зберігається лише на цьому пристрої та в резервній копії.</p>
     </div>
   )
 }
