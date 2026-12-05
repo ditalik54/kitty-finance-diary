@@ -47,6 +47,8 @@ export function defaultSettings(): Settings {
   return {
     id: 'settings',
     rates: { USD: '4.00', EUR: '4.25' },
+    autoRates: true,
+    ratesDate: '',
     displayRateSource: 'manual',
     dashboardCurrency: 'PLN',
     locale: 'uk-UA',

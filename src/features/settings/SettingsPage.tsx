@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CloudUpload, Download, FileJson, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Button, Card, Field, PageHeader, Segmented, Toggle, useFmt } from '../../components/ui'
 import { useStore } from '../../state/store'
@@ -31,6 +31,8 @@ export function SettingsPage() {
   const [usd, setUsd] = useState(s.rates.USD)
   const [eur, setEur] = useState(s.rates.EUR)
   const [budget, setBudget] = useState(s.monthlyBudget)
+  const live = useStore((st) => st.live)
+  useEffect(() => { setUsd(s.rates.USD); setEur(s.rates.EUR) }, [s.rates.USD, s.rates.EUR])
   const fileRef = useRef<HTMLInputElement>(null)
   // Private sync needs the Claude artifact runtime; hide it on a plain website.
   const inClaude = typeof (window as unknown as { claude?: unknown }).claude !== 'undefined' || /claude/i.test(location.hostname)
@@ -47,7 +49,7 @@ export function SettingsPage() {
   const saveRates = () => {
     const e = validateRate(usd) || validateRate(eur)
     if (e) return toast(e, 'error')
-    void set({ rates: { USD: toRate(parseAmount(usd)!), EUR: toRate(parseAmount(eur)!) } }, 'Курси збережено')
+    void set({ rates: { USD: toRate(parseAmount(usd)!), EUR: toRate(parseAmount(eur)!) }, autoRates: false, ratesDate: '' }, 'Курси збережено. Автооновлення вимкнено.')
   }
   const saveBudget = () => {
     if (budget.trim() === '') return void set({ monthlyBudget: '' }, 'Бюджет прибрано')
@@ -135,21 +137,36 @@ export function SettingsPage() {
             </div>
           </Section>
 
-          <Section title="Курси валют" text="Ваші ручні курси в PLN за 1 одиницю. Використовуються для загального балансу та як типові значення у формах.">
+          <Section title="Курси валют" text="Курси в PLN за 1 одиницю. Використовуються для загального балансу та як типові значення у формах.">
+            <Toggle
+              label="Курси НБП в реальному часі"
+              description="Офіційні курси Національного банку Польщі. Оновлюються автоматично при відкритті та кожні 30 хвилин. НБП публікує нові курси щоробочого дня близько 12:00."
+              checked={s.autoRates}
+              onChange={(v) => void set({ autoRates: v }, v ? 'Автооновлення курсів увімкнено' : 'Автооновлення курсів вимкнено')}
+            />
+            {s.autoRates && (
+              <div className="mt-2 mb-4 rounded-2xl bg-surface-2 p-3 text-[13.5px] flex flex-wrap items-center justify-between gap-2">
+                <span className={live.status === 'error' ? 'text-[#c0476a]' : 'text-muted'}>
+                  {live.status === 'loading' ? 'Оновлення…' : live.status === 'error' ? live.message : s.ratesDate ? `Курс НБП на ${f.date(s.ratesDate)}` : 'Курси ще не завантажено'}
+                </span>
+                <Button size="sm" variant="soft" icon={<RefreshCw size={14} />} disabled={live.status === 'loading'} onClick={() => void st.refreshRates()}>Оновити</Button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
-              <Field label="1 USD у PLN">{(id) => <input id={id} className="field num" inputMode="decimal" value={usd} onChange={(e) => setUsd(e.target.value)} />}</Field>
-              <Field label="1 EUR у PLN">{(id) => <input id={id} className="field num" inputMode="decimal" value={eur} onChange={(e) => setEur(e.target.value)} />}</Field>
+              <Field label="1 USD у PLN">{(id) => <input id={id} className="field num disabled:opacity-60" disabled={s.autoRates} inputMode="decimal" value={usd} onChange={(e) => setUsd(e.target.value)} />}</Field>
+              <Field label="1 EUR у PLN">{(id) => <input id={id} className="field num disabled:opacity-60" disabled={s.autoRates} inputMode="decimal" value={eur} onChange={(e) => setEur(e.target.value)} />}</Field>
             </div>
             <Field className="mt-3" label="Курс для загального балансу">
               {(id) => (
                 <select id={id} className="field" value={s.displayRateSource} onChange={(e) => void set({ displayRateSource: e.target.value as DisplayRateSource })}>
-                  <option value="manual">Мої ручні курси</option>
+                  <option value="manual">Поточні курси (НБП або ручні)</option>
                   <option value="average">Середній курс купівлі з моїх обмінів</option>
                   <option value="last">Останній курс із журналу обмінів</option>
                 </select>
               )}
             </Field>
-            <Button className="mt-4" variant="primary" onClick={saveRates}>Зберегти курси</Button>
+            {!s.autoRates && <Button className="mt-4" variant="primary" onClick={saveRates}>Зберегти курси</Button>}
+            {s.autoRates && <p className="mt-3 text-[13px] text-faint">Щоб ввести курси вручну, вимкніть автооновлення.</p>}
           </Section>
 
           <Section title="Місячний бюджет" text="Ліміт витрат у PLN на кожен календарний місяць. Залиште порожнім, щоб приховати.">

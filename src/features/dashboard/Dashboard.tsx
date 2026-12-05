@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { ArrowDownLeft, ArrowUpRight, HandCoins, PiggyBank, Repeat, ChevronRight } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, HandCoins, PiggyBank, Repeat, ChevronRight, RefreshCw } from 'lucide-react'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import { Bow, Button, Card, Decor, EmptyState, Progress, SectionTitle, cx, useFmt } from '../../components/ui'
 import { useStore } from '../../state/store'
@@ -13,12 +13,14 @@ import { fromISO, lastMonths, presetRange } from '../../lib/dates'
 import { CURRENCIES, type DisplayRateSource } from '../../domain/types'
 import { TxRow } from '../history/TxRow'
 
-const SOURCE_LABEL: Record<DisplayRateSource, string> = { manual: 'Мої ручні курси', average: 'Середній курс купівлі', last: 'Останній курс обміну' }
+const SOURCE_LABEL: Record<DisplayRateSource, string> = { manual: 'Поточні курси', average: 'Середній курс купівлі', last: 'Останній курс обміну' }
 
 export function Dashboard() {
   const data = useStore((s) => s.data)
   const updateSettings = useStore((s) => s.updateSettings)
   const open = useUi((s) => s.open)
+  const live = useStore((st) => st.live)
+  const refreshRates = useStore((st) => st.refreshRates)
   const f = useFmt()
   const s = data.settings
 
@@ -80,6 +82,12 @@ export function Dashboard() {
             </select>
           </label>
           <span className="num">USD {formatNumber(rates.USD, f.locale)} · EUR {formatNumber(rates.EUR, f.locale)}</span>
+          {s.displayRateSource === 'manual' && s.autoRates && (
+            <button type="button" onClick={() => void refreshRates()} disabled={live.status === 'loading'} className="inline-flex items-center gap-1.5 text-faint hover:text-rose min-h-9" title="Оновити курси НБП">
+              <RefreshCw size={13} className={live.status === 'loading' ? 'animate-spin' : ''} />
+              {live.status === 'error' ? <span className="text-[#c0476a]">НБП недоступний</span> : s.ratesDate ? `НБП, ${f.date(s.ratesDate, { day: 'numeric', month: 'long' })}` : 'НБП'}
+            </button>
+          )}
           {fallback.length > 0 && s.displayRateSource !== 'manual' && <span className="text-faint">({fallback.join(', ')}: обмінів ще немає, використано ручний курс)</span>}
         </div>
         <div className="grid grid-cols-3 gap-2 sm:gap-3 mt-6 mb-2">

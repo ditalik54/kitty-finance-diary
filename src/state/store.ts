@@ -6,6 +6,7 @@ import { demoData } from '../domain/demo'
 import { applyOps, type Op, type StorageAdapter } from '../storage/adapter'
 import { openStorage } from '../storage/indexeddb'
 import { cloudPull, cloudPush, cloudMeta, type CloudMeta } from '../storage/cloud'
+import { fetchNbpRates } from '../lib/rates'
 
 export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error' | 'conflict'
 
@@ -15,6 +16,7 @@ interface State {
   storageKind: StorageAdapter['kind'] | null
   data: AppData
   sync: { status: SyncStatus; message: string; lastSyncedAt: number | null; remote: CloudMeta | null }
+  live: { status: 'idle' | 'loading' | 'ok' | 'error'; message: string; checkedAt: number | null }
 }
 
 interface Actions {
@@ -33,6 +35,7 @@ interface Actions {
   enableSync(choice?: 'push' | 'pull'): Promise<void>
   disableSync(): Promise<void>
   syncNow(): Promise<void>
+  refreshRates(): Promise<void>
 }
 
 const emptyData = (): AppData => ({ transactions: [], debts: [], categories: defaultCategories(), settings: defaultSettings() })
@@ -93,6 +96,7 @@ export const useStore = create<State & Actions>((set, get) => {
     storageKind: null,
     data: emptyData(),
     sync: { status: 'off', message: '', lastSyncedAt: null, remote: null },
+    live: { status: 'idle', message: '', checkedAt: null },
 
     async init(custom) {
       try {
@@ -205,6 +209,21 @@ export const useStore = create<State & Actions>((set, get) => {
     async disableSync() {
       await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, cloudSync: false } }], { validate: false, touch: false })
       setSync({ status: 'off', message: '' })
+    },
+
+    async refreshRates() {
+      if (get().live.status === 'loading') return
+      set({ live: { ...get().live, status: 'loading', message: 'Оновлення курсів…' } })
+      try {
+        const r = await fetchNbpRates()
+        const s = get().data.settings
+        if (s.rates.USD !== r.USD || s.rates.EUR !== r.EUR || s.ratesDate !== r.date) {
+          await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, rates: { USD: r.USD, EUR: r.EUR }, ratesDate: r.date, updatedAt: Date.now() } }], { validate: false })
+        }
+        set({ live: { status: 'ok', message: '', checkedAt: Date.now() } })
+      } catch {
+        set({ live: { status: 'error', message: 'Не вдалося отримати курси НБП. Перевірте інтернет; поки що використовуються останні збережені курси.', checkedAt: Date.now() } })
+      }
     },
 
     async syncNow() {

@@ -116,6 +116,10 @@ export interface Settings {
   id: 'settings'
   /** PLN per 1 unit of currency, set by the user. */
   rates: { USD: string; EUR: string }
+  /** Keep rates in sync with the NBP official table automatically. */
+  autoRates: boolean
+  /** NBP table date of the current rates ('' when typed by hand). */
+  ratesDate: string
   displayRateSource: DisplayRateSource
   dashboardCurrency: Currency
   locale: 'uk-UA' | 'pl-PL' | 'en-US' | 'en-GB'

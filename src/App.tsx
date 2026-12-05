@@ -64,6 +64,17 @@ export default function App() {
     void useStore.getState().init()
   }, [])
 
+  // Live NBP rates: on start, every 30 minutes, and whenever the app comes back to the foreground.
+  const autoRates = useStore((s) => s.data.settings.autoRates)
+  useEffect(() => {
+    if (!ready || !autoRates) return
+    const run = () => { if (document.visibilityState === 'visible') void useStore.getState().refreshRates() }
+    run()
+    const t = setInterval(run, 30 * 60 * 1000)
+    document.addEventListener('visibilitychange', run)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', run) }
+  }, [ready, autoRates])
+
   if (!ready) {
     return (
       <div className="min-h-dvh grid place-items-center">
