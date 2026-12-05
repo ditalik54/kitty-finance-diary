@@ -9,6 +9,7 @@ import { saveFile } from '../../storage/cloud'
 import { today } from '../../lib/dates'
 import type { Currency, DisplayRateSource, Settings, ThemeMode } from '../../domain/types'
 import { CategoryList } from './CategoryManager'
+import { AvatarPicker } from './PictureDialog'
 
 function Section({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   return (
@@ -174,6 +175,10 @@ export function SettingsPage() {
               <Field className="flex-1" label="Бюджет (PLN)">{(id) => <input id={id} className="field num" inputMode="decimal" placeholder="напр. 4500" value={budget} onChange={(e) => setBudget(e.target.value)} />}</Field>
               <Button variant="primary" onClick={saveBudget}>Зберегти</Button>
             </div>
+          </Section>
+
+          <Section title="Заставка" text="Ваше фото замість бантика в кутку застосунку.">
+            <AvatarPicker />
           </Section>
 
           <Section title="Тема">

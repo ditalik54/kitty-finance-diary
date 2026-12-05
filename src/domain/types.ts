@@ -127,6 +127,8 @@ export interface Settings {
   monthlyBudget: string
   theme: ThemeMode
   decorations: boolean
+  /** Optional personal picture shown instead of the bow logo (small JPEG data URL). */
+  avatar: string
   demoMode: boolean
   cloudSync: boolean
   updatedAt: number

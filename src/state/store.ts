@@ -168,7 +168,7 @@ export const useStore = create<State & Actions>((set, get) => {
         if (!adapter) throw new Error('Сховище ще не готове.')
         const keep = get().data.settings
         const data = emptyData()
-        data.settings = { ...data.settings, theme: keep.theme, cloudSync: keep.cloudSync }
+        data.settings = { ...data.settings, theme: keep.theme, cloudSync: keep.cloudSync, avatar: keep.avatar }
         await adapter.replaceAll(data)
         set({ data })
         schedulePush()
@@ -179,6 +179,7 @@ export const useStore = create<State & Actions>((set, get) => {
       if (data.transactions.length || data.debts.length) throw new Error('Демо-дані можна завантажити лише в порожній щоденник.')
       const demo = demoData()
       demo.settings.theme = data.settings.theme
+      demo.settings.avatar = data.settings.avatar
       await get().restore(demo)
     },
 

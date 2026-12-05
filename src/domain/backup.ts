@@ -6,6 +6,7 @@ import { defaultSettings } from './defaults'
 import { buildHistory } from './history'
 import { KIND_LABELS } from './defaults'
 import { pnlItems } from './reports'
+import { isAvatar } from '../lib/image'
 
 export function makeBackup(data: AppData): BackupFile {
   return { app: 'kitty-finance-diary', version: 1, exportedAt: new Date().toISOString(), data }
@@ -62,6 +63,7 @@ export function parseBackup(text: string): AppData {
   if (badDebt >= 0) throw new Error(`Борг №${badDebt + 1} у резервній копії пошкоджено.`)
   const cats = d.categories.filter((c): c is Category => !!c && isStr(c.id) && isStr(c.name) && (c.type === 'income' || c.type === 'expense'))
   const settings: Settings = { ...defaultSettings(), ...(d.settings ?? {}), id: 'settings', cloudSync: false }
+  if (!isAvatar(settings.avatar)) settings.avatar = ''
   return {
     transactions: d.transactions.map((t) => Object.assign({ note: '', updatedAt: t.createdAt }, t)) as Transaction[],
     debts: d.debts.map((x) => Object.assign({ description: '', dueDate: '', updatedAt: x.createdAt }, x)) as Debt[],

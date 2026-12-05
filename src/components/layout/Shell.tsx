@@ -5,6 +5,7 @@ import { Bow, Button, Decor, IconButton, Modal, cx } from '../ui'
 import { navigate, type Route } from '../../state/route'
 import { useUi } from '../../state/ui'
 import { useStore } from '../../state/store'
+import { PictureDialog } from '../../features/settings/PictureDialog'
 
 const NAV: { route: Route; label: string; short: string; icon: typeof Home }[] = [
   { route: 'dashboard', label: 'Головна', short: 'Головна', icon: Home },
@@ -16,10 +17,13 @@ const NAV: { route: Route; label: string; short: string; icon: typeof Home }[] =
   { route: 'preferences', label: 'Налаштування', short: 'Налаштування', icon: Settings },
 ]
 
-function Logo() {
+function Logo({ onPicture }: { onPicture(): void }) {
+  const avatar = useStore((s) => s.data.settings.avatar)
   return (
     <div className="flex items-center gap-2.5">
-      <span className="grid place-items-center w-10 h-10 rounded-2xl bg-blush-soft"><Bow className="w-7 h-5" /></span>
+      <button type="button" onClick={onPicture} aria-label="Змінити заставку" title="Змінити заставку" className="relative grid place-items-center w-10 h-10 rounded-2xl bg-blush-soft overflow-hidden ring-1 ring-line hover:ring-rose transition-shadow flex-none">
+        {avatar ? <img src={avatar} alt="" className="w-full h-full object-cover" /> : <Bow className="w-7 h-5" />}
+      </button>
       <span className="leading-none">
         <span className="block font-display text-[22px] font-semibold">Kitty</span>
         <span className="block text-[11px] text-muted font-semibold tracking-wide">Фінансовий щоденник</span>
@@ -31,6 +35,7 @@ function Logo() {
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const [more, setMore] = useState(false)
   const [quick, setQuick] = useState(false)
+  const [picture, setPicture] = useState(false)
   const open = useUi((s) => s.open)
   const demo = useStore((s) => s.data.settings.demoMode)
   const storageKind = useStore((s) => s.storageKind)
@@ -40,7 +45,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex flex-col gap-6 sticky top-0 h-dvh px-5 py-7 border-r border-line bg-surface/60">
-        <Logo />
+        <Logo onPicture={() => setPicture(true)} />
         <nav className="grid gap-1" aria-label="Головне меню">
           {NAV.map((n) => (
             <a
@@ -65,7 +70,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         {/* Mobile top bar */}
         <header className="lg:hidden sticky top-0 z-30 safe-top bg-bg/85 backdrop-blur-md border-b border-line/70">
           <div className="flex items-center justify-between px-4 h-14">
-            <Logo />
+            <Logo onPicture={() => setPicture(true)} />
             <IconButton label="Новий запис" className="bg-rose !text-white dark:!text-[#2a1018] hover:!bg-rose-strong" onClick={() => setQuick(true)}><Plus size={20} /></IconButton>
           </div>
         </header>
@@ -111,6 +116,8 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           </div>
         </Modal>
       )}
+
+      {picture && <PictureDialog onClose={() => setPicture(false)} />}
 
       {quick && (
         <Modal title="Новий запис" onClose={() => setQuick(false)}>

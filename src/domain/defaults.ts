@@ -56,6 +56,7 @@ export function defaultSettings(): Settings {
     monthlyBudget: '',
     theme: 'light',
     decorations: true,
+    avatar: '',
     demoMode: false,
     cloudSync: false,
     updatedAt: 0,
