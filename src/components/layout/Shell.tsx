@@ -1,0 +1,177 @@
+import { useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowLeftRight, BookOpen, HandCoins, Home, MoreHorizontal, Plus, Settings, Wallet, ReceiptText, X, CheckCircle2, AlertCircle, Info } from 'lucide-react'
+import { Bow, Button, Decor, IconButton, Modal, cx } from '../ui'
+import { navigate, type Route } from '../../state/route'
+import { useUi } from '../../state/ui'
+import { useStore } from '../../state/store'
+
+const NAV: { route: Route; label: string; short: string; icon: typeof Home }[] = [
+  { route: 'dashboard', label: 'Головна', short: 'Головна', icon: Home },
+  { route: 'wallets', label: 'Гаманці', short: 'Гаманці', icon: Wallet },
+  { route: 'money', label: 'Витрати та доходи', short: 'Витрати', icon: ReceiptText },
+  { route: 'exchange', label: 'Обмін валют', short: 'Обмін', icon: ArrowLeftRight },
+  { route: 'debts', label: 'Борги', short: 'Борги', icon: HandCoins },
+  { route: 'history', label: 'Історія транзакцій', short: 'Історія', icon: BookOpen },
+  { route: 'preferences', label: 'Налаштування', short: 'Налаштування', icon: Settings },
+]
+
+function Logo() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="grid place-items-center w-10 h-10 rounded-2xl bg-blush-soft"><Bow className="w-7 h-5" /></span>
+      <span className="leading-none">
+        <span className="block font-display text-[22px] font-semibold">Kitty</span>
+        <span className="block text-[11px] text-muted font-semibold tracking-wide">Фінансовий щоденник</span>
+      </span>
+    </div>
+  )
+}
+
+export function Shell({ route, children }: { route: Route; children: ReactNode }) {
+  const [more, setMore] = useState(false)
+  const [quick, setQuick] = useState(false)
+  const open = useUi((s) => s.open)
+  const demo = useStore((s) => s.data.settings.demoMode)
+  const storageKind = useStore((s) => s.storageKind)
+  const mobileMain: Route[] = ['dashboard', 'money', 'exchange', 'debts']
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:flex flex-col gap-6 sticky top-0 h-dvh px-5 py-7 border-r border-line bg-surface/60">
+        <Logo />
+        <nav className="grid gap-1" aria-label="Головне меню">
+          {NAV.map((n) => (
+            <a
+              key={n.route}
+              href={`#${n.route}`}
+              onClick={(e) => { e.preventDefault(); navigate(n.route) }}
+              aria-current={route === n.route ? 'page' : undefined}
+              className={cx('flex items-center gap-3 min-h-11 px-3.5 rounded-2xl text-[14.5px] font-semibold transition-colors', route === n.route ? 'bg-blush-soft text-rose' : 'text-muted hover:text-ink hover:bg-surface-2')}
+            >
+              <n.icon size={18} strokeWidth={1.8} />
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <div className="mt-auto grid gap-3">
+          <Button variant="primary" icon={<Plus size={16} />} onClick={() => setQuick(true)}>Новий запис</Button>
+          <Decor><div className="pearls mx-2" /></Decor>
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex flex-col">
+        {/* Mobile top bar */}
+        <header className="lg:hidden sticky top-0 z-30 safe-top bg-bg/85 backdrop-blur-md border-b border-line/70">
+          <div className="flex items-center justify-between px-4 h-14">
+            <Logo />
+            <IconButton label="Новий запис" className="bg-rose !text-white dark:!text-[#2a1018] hover:!bg-rose-strong" onClick={() => setQuick(true)}><Plus size={20} /></IconButton>
+          </div>
+        </header>
+
+        {demo && (
+          <div className="bg-blush-soft text-rose text-[13px] font-semibold text-center px-4 py-2">
+            Демо-режим: щоденник показує зразкові дані. <a className="underline" href="#preferences">Вийти з демо в Налаштуваннях</a>
+          </div>
+        )}
+        {storageKind === 'memory' && (
+          <div className="bg-[#fbe9d7] text-[#8a4f17] text-[13px] font-semibold text-center px-4 py-2">Цей браузер блокує сховище: дані зникнуть після закриття сторінки. Завантажте резервну копію в Налаштуваннях.</div>
+        )}
+
+        <main className="flex-1 w-full max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-10 pt-5 lg:pt-9 pb-28 lg:pb-12" key={route}>
+          <div className="anim-rise">{children}</div>
+        </main>
+      </div>
+
+      {/* Mobile bottom navigation */}
+      <nav aria-label="Головне меню" className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/92 backdrop-blur-md border-t border-line safe-bottom">
+        <div className="grid grid-cols-5 px-1 pt-1.5">
+          {NAV.filter((n) => mobileMain.includes(n.route)).map((n) => (
+            <a key={n.route} href={`#${n.route}`} onClick={(e) => { e.preventDefault(); navigate(n.route) }} aria-current={route === n.route ? 'page' : undefined} className={cx('flex flex-col items-center gap-0.5 min-h-12 justify-center rounded-xl text-[11px] font-semibold', route === n.route ? 'text-rose' : 'text-muted')}>
+              <n.icon size={21} strokeWidth={route === n.route ? 2.1 : 1.7} />
+              {n.short}
+            </a>
+          ))}
+          <button type="button" onClick={() => setMore(true)} className={cx('flex flex-col items-center gap-0.5 min-h-12 justify-center rounded-xl text-[11px] font-semibold', !mobileMain.includes(route) ? 'text-rose' : 'text-muted')}>
+            <MoreHorizontal size={21} strokeWidth={1.7} />
+            Ще
+          </button>
+        </div>
+      </nav>
+
+      {more && (
+        <Modal title="Ще" onClose={() => setMore(false)}>
+          <div className="grid gap-2 pb-2">
+            {NAV.filter((n) => !mobileMain.includes(n.route)).map((n) => (
+              <button key={n.route} type="button" onClick={() => { setMore(false); navigate(n.route) }} className={cx('flex items-center gap-3 min-h-12 px-4 rounded-2xl text-[15px] font-semibold text-left', route === n.route ? 'bg-blush-soft text-rose' : 'bg-surface-2')}>
+                <n.icon size={19} /> {n.label}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+
+      {quick && (
+        <Modal title="Новий запис" onClose={() => setQuick(false)}>
+          <div className="grid grid-cols-2 gap-2 pb-2">
+            {[
+              { label: 'Витрата', run: () => open({ kind: 'incomeExpense', mode: 'expense' }) },
+              { label: 'Дохід', run: () => open({ kind: 'incomeExpense', mode: 'income' }) },
+              { label: 'Обмін валют', run: () => open({ kind: 'exchange' }) },
+              { label: 'Погасити борг', run: () => open({ kind: 'repay' }) },
+              { label: 'Новий борг', run: () => open({ kind: 'debt' }) },
+              { label: 'Поповнити гаманець', run: () => open({ kind: 'walletMove', mode: 'deposit', currency: 'PLN' }) },
+              { label: 'Зняти кошти', run: () => open({ kind: 'walletMove', mode: 'withdrawal', currency: 'PLN' }) },
+              { label: 'Скоригувати баланс', run: () => open({ kind: 'walletMove', mode: 'adjustment', currency: 'PLN' }) },
+            ].map((q) => (
+              <button key={q.label} type="button" onClick={() => { setQuick(false); q.run() }} className="min-h-14 px-4 rounded-2xl bg-surface-2 border border-line hover:border-rose text-left font-semibold text-[14.5px]">
+                {q.label}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+export function ConfirmHost() {
+  const req = useUi((s) => s.confirmReq)
+  const answer = useUi((s) => s.answerConfirm)
+  if (!req) return null
+  return (
+    <Modal
+      title={req.title}
+      onClose={() => answer(false)}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => answer(false)}>Скасувати</Button>
+          <Button variant={req.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>{req.confirmLabel ?? 'Підтвердити'}</Button>
+        </>
+      }
+    >
+      <p className="text-[15px] text-muted pb-2">{req.message}</p>
+    </Modal>
+  )
+}
+
+export function ToastHost() {
+  const toasts = useUi((s) => s.toasts)
+  const dismiss = useUi((s) => s.dismissToast)
+  return createPortal(
+    <div className="fixed z-[60] left-1/2 -translate-x-1/2 top-3 lg:top-auto lg:bottom-6 grid gap-2 w-[min(92vw,420px)] pointer-events-none" aria-live="polite">
+      {toasts.slice(-2).map((t) => {
+        const Icon = t.tone === 'error' ? AlertCircle : t.tone === 'info' ? Info : CheckCircle2
+        return (
+          <div key={t.id} role={t.tone === 'error' ? 'alert' : 'status'} className={cx('pointer-events-auto flex items-start gap-3 rounded-2xl px-4 py-3 shadow-xl anim-sheet text-[14px] font-semibold', t.tone === 'error' ? 'bg-[#7a2440] text-white' : 'bg-ink text-bg')}>
+            <Icon size={18} className="flex-none mt-0.5" />
+            <span className="flex-1">{t.message}</span>
+            <button type="button" aria-label="Закрити" onClick={() => dismiss(t.id)} className="opacity-70 hover:opacity-100"><X size={16} /></button>
+          </div>
+        )
+      })}
+    </div>,
+    document.body,
+  )
+}

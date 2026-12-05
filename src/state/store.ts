@@ -1,0 +1,264 @@
+import { create } from 'zustand'
+import type { AppData, Category, Debt, Settings, Transaction } from '../domain/types'
+import { defaultCategories, defaultSettings, LEGACY_CATEGORY_NAMES } from '../domain/defaults'
+import { validateChange } from '../domain/ledger'
+import { demoData } from '../domain/demo'
+import { applyOps, type Op, type StorageAdapter } from '../storage/adapter'
+import { openStorage } from '../storage/indexeddb'
+import { cloudPull, cloudPush, cloudMeta, type CloudMeta } from '../storage/cloud'
+
+export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error' | 'conflict'
+
+interface State {
+  ready: boolean
+  loadError: string | null
+  storageKind: StorageAdapter['kind'] | null
+  data: AppData
+  sync: { status: SyncStatus; message: string; lastSyncedAt: number | null; remote: CloudMeta | null }
+}
+
+interface Actions {
+  init(adapter?: StorageAdapter): Promise<void>
+  saveTransaction(tx: Transaction): Promise<void>
+  deleteTransaction(id: string): Promise<void>
+  saveDebt(debt: Debt): Promise<void>
+  deleteDebt(id: string): Promise<void>
+  saveCategory(c: Category): Promise<void>
+  deleteCategory(id: string): Promise<void>
+  updateSettings(patch: Partial<Settings>): Promise<void>
+  restore(data: AppData): Promise<void>
+  eraseAll(): Promise<void>
+  loadDemo(): Promise<void>
+  exitDemo(): Promise<void>
+  enableSync(choice?: 'push' | 'pull'): Promise<void>
+  disableSync(): Promise<void>
+  syncNow(): Promise<void>
+}
+
+const emptyData = (): AppData => ({ transactions: [], debts: [], categories: defaultCategories(), settings: defaultSettings() })
+
+let adapter: StorageAdapter | null = null
+let deviceId = ''
+let pushTimer: ReturnType<typeof setTimeout> | null = null
+let pushing: Promise<void> | null = null
+/** Serialises every write so two quick saves can never interleave. */
+let queue: Promise<unknown> = Promise.resolve()
+const serial = <T,>(fn: () => Promise<T>): Promise<T> => {
+  const run = queue.then(fn, fn)
+  queue = run.catch(() => undefined)
+  return run
+}
+
+export const useStore = create<State & Actions>((set, get) => {
+  /** Validates, persists, then publishes the new state. Persistence happens first, so the UI never shows unsaved data. */
+  const commit = (ops: Op[], opts: { validate?: boolean; touch?: boolean } = {}) =>
+    serial(async () => {
+      if (!adapter) throw new Error('Сховище ще не готове.')
+      const before = get().data
+      const after = applyOps(before, ops)
+      if (opts.validate !== false) {
+        const err = validateChange(before, after)
+        if (err) throw new Error(err)
+      }
+      await adapter.commit(ops)
+      set({ data: after })
+      if (opts.touch !== false) schedulePush()
+    })
+
+  const schedulePush = () => {
+    if (!get().data.settings.cloudSync) return
+    void adapter?.setMeta('dirty', true)
+    if (pushTimer) clearTimeout(pushTimer)
+    pushTimer = setTimeout(() => void get().syncNow(), 1500)
+  }
+
+  const setSync = (patch: Partial<State['sync']>) => set({ sync: { ...get().sync, ...patch } })
+
+  const normalise = (loaded: Partial<AppData> | null): AppData => {
+    const base = emptyData()
+    if (!loaded) return base
+    return {
+      transactions: loaded.transactions ?? [],
+      debts: loaded.debts ?? [],
+      categories: loaded.categories?.length
+        ? loaded.categories.map((c) => ({ ...c, name: LEGACY_CATEGORY_NAMES[`${c.id}|${c.name}`] ?? c.name }))
+        : base.categories,
+      settings: { ...base.settings, ...(loaded.settings ?? {}), rates: { ...base.settings.rates, ...(loaded.settings?.rates ?? {}) } },
+    }
+  }
+
+  return {
+    ready: false,
+    loadError: null,
+    storageKind: null,
+    data: emptyData(),
+    sync: { status: 'off', message: '', lastSyncedAt: null, remote: null },
+
+    async init(custom) {
+      try {
+        adapter = custom ?? (await openStorage())
+        const loaded = await adapter.load()
+        const data = normalise(loaded)
+        if (!loaded) await adapter.replaceAll(data) // first run: persist defaults (categories, settings)
+        deviceId = (await adapter.getMeta<string>('deviceId')) ?? ''
+        if (!deviceId) {
+          deviceId = crypto.randomUUID()
+          await adapter.setMeta('deviceId', deviceId)
+        }
+        const lastSyncedAt = (await adapter.getMeta<number>('lastSyncedAt')) ?? null
+        set({ ready: true, data, storageKind: adapter.kind, sync: { ...get().sync, status: data.settings.cloudSync ? 'idle' : 'off', lastSyncedAt } })
+        if (data.settings.cloudSync) void get().syncNow()
+      } catch (e) {
+        set({ ready: true, loadError: e instanceof Error ? e.message : 'Не вдалося відкрити сховище' })
+      }
+    },
+
+    saveTransaction: (tx) => commit([{ type: 'put', store: 'transactions', value: { ...tx, updatedAt: Date.now() } }]),
+
+    deleteTransaction: (id) => commit([{ type: 'delete', store: 'transactions', id }]),
+
+    saveDebt: (debt) => commit([{ type: 'put', store: 'debts', value: { ...debt, updatedAt: Date.now() } }]),
+
+    deleteDebt(id) {
+      // A debt and all of its repayments go together, so wallets stay consistent.
+      const payments = get().data.transactions.filter((t) => t.kind === 'debt_payment' && t.debtId === id)
+      return commit([...payments.map((p) => ({ type: 'delete' as const, store: 'transactions' as const, id: p.id })), { type: 'delete', store: 'debts', id }])
+    },
+
+    saveCategory: (c) => commit([{ type: 'put', store: 'categories', value: c }], { validate: false }),
+
+    deleteCategory(id) {
+      const { data } = get()
+      const cat = data.categories.find((c) => c.id === id)
+      if (!cat) return Promise.resolve()
+      if (cat.isFallback) return Promise.reject(new Error(`"${cat.name}" — резервна категорія, її не можна видалити.`))
+      const fallback = data.categories.find((c) => c.type === cat.type && c.isFallback) ?? data.categories.find((c) => c.type === cat.type && c.id !== id)
+      if (!fallback) return Promise.reject(new Error('Залиште хоча б одну категорію кожного типу.'))
+      const ops: Op[] = []
+      for (const t of data.transactions) {
+        if ((t.kind === 'income' || t.kind === 'expense') && t.categoryId === id) ops.push({ type: 'put', store: 'transactions', value: { ...t, categoryId: fallback.id } })
+      }
+      for (const d of data.debts) {
+        if (d.origin.type === 'pnl' && d.origin.categoryId === id) ops.push({ type: 'put', store: 'debts', value: { ...d, origin: { ...d.origin, categoryId: fallback.id } } })
+      }
+      ops.push({ type: 'delete', store: 'categories', id })
+      return commit(ops, { validate: false })
+    },
+
+    updateSettings: (patch) =>
+      commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, ...patch, updatedAt: Date.now() } }], { validate: false }),
+
+    restore: (incoming) =>
+      serial(async () => {
+        if (!adapter) throw new Error('Сховище ще не готове.')
+        const keep = get().data.settings.cloudSync
+        const data = normalise(incoming)
+        data.settings.cloudSync = keep
+        await adapter.replaceAll(data)
+        set({ data })
+        schedulePush()
+      }),
+
+    eraseAll: () =>
+      serial(async () => {
+        if (!adapter) throw new Error('Сховище ще не готове.')
+        const keep = get().data.settings
+        const data = emptyData()
+        data.settings = { ...data.settings, theme: keep.theme, cloudSync: keep.cloudSync }
+        await adapter.replaceAll(data)
+        set({ data })
+        schedulePush()
+      }),
+
+    async loadDemo() {
+      const { data } = get()
+      if (data.transactions.length || data.debts.length) throw new Error('Демо-дані можна завантажити лише в порожній щоденник.')
+      const demo = demoData()
+      demo.settings.theme = data.settings.theme
+      await get().restore(demo)
+    },
+
+    async exitDemo() {
+      await get().eraseAll()
+    },
+
+    async enableSync(choice) {
+      setSync({ status: 'syncing', message: 'Підключення…' })
+      try {
+        const remote = await cloudMeta()
+        if (remote && !choice) {
+          setSync({ status: 'conflict', message: 'Хмарна копія вже існує.', remote })
+          return
+        }
+        await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, cloudSync: true } }], { validate: false, touch: false })
+        if (choice === 'pull') {
+          const pulled = await cloudPull()
+          if (pulled) await applyRemote(pulled.data, pulled.meta)
+        } else {
+          await pushNow()
+        }
+      } catch (e) {
+        setSync({ status: 'error', message: e instanceof Error ? e.message : 'Не вдалося синхронізувати' })
+      }
+    },
+
+    async disableSync() {
+      await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, cloudSync: false } }], { validate: false, touch: false })
+      setSync({ status: 'off', message: '' })
+    },
+
+    async syncNow() {
+      if (!get().data.settings.cloudSync || !adapter) return
+      if (pushing) return pushing
+      pushing = (async () => {
+        try {
+          setSync({ status: 'syncing', message: 'Синхронізація…' })
+          const remote = await cloudMeta()
+          const last = (await adapter!.getMeta<number>('lastSyncedAt')) ?? 0
+          const dirty = (await adapter!.getMeta<boolean>('dirty')) ?? false
+          if (remote && remote.updatedAt > last && remote.deviceId !== deviceId) {
+            if (dirty) {
+              setSync({ status: 'conflict', message: 'І на цьому пристрої, і в хмарі є нові зміни.', remote })
+              return
+            }
+            const pulled = await cloudPull()
+            if (pulled) await applyRemote(pulled.data, pulled.meta)
+            return
+          }
+          if (dirty || !remote) await pushNow()
+          else setSync({ status: 'idle', message: 'Актуально' })
+        } catch (e) {
+          setSync({ status: 'error', message: e instanceof Error ? e.message : 'Не вдалося синхронізувати' })
+        } finally {
+          pushing = null
+        }
+      })()
+      return pushing
+    },
+  }
+
+  async function pushNow() {
+    const meta = await cloudPush(get().data, deviceId)
+    await adapter!.setMeta('lastSyncedAt', meta.updatedAt)
+    await adapter!.setMeta('dirty', false)
+    setSync({ status: 'idle', message: 'Актуально', lastSyncedAt: meta.updatedAt, remote: meta })
+  }
+
+  async function applyRemote(remote: AppData, meta: CloudMeta) {
+    await serial(async () => {
+      const data = normalise(remote)
+      data.settings.cloudSync = true
+      await adapter!.replaceAll(data)
+      await adapter!.setMeta('lastSyncedAt', meta.updatedAt)
+      await adapter!.setMeta('dirty', false)
+      set({ data })
+    })
+    setSync({ status: 'idle', message: 'Актуально', lastSyncedAt: meta.updatedAt, remote: meta })
+  }
+})
+
+/** Test helper: lets unit tests reset module state. */
+export const __resetStoreForTests = () => {
+  adapter = null
+  queue = Promise.resolve()
+}
