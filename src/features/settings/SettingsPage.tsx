@@ -32,6 +32,8 @@ export function SettingsPage() {
   const [eur, setEur] = useState(s.rates.EUR)
   const [budget, setBudget] = useState(s.monthlyBudget)
   const fileRef = useRef<HTMLInputElement>(null)
+  // Private sync needs the Claude artifact runtime; hide it on a plain website.
+  const inClaude = typeof (window as unknown as { claude?: unknown }).claude !== 'undefined' || /claude/i.test(location.hostname)
 
   const set = async (patch: Partial<Settings>, msg = 'Збережено') => {
     try {
@@ -193,6 +195,7 @@ export function SettingsPage() {
             </div>
           </Section>
 
+          {inClaude && (
           <Section title="Синхронізація між пристроями" text="Типово вимкнено. Жодні дані про ваші фінанси не залишають цей пристрій, доки ви це не ввімкнете.">
             <Toggle
               label="Приватна синхронізація"
@@ -217,6 +220,7 @@ export function SettingsPage() {
               </div>
             )}
           </Section>
+          )}
         </div>
       </div>
     </div>
