@@ -5,6 +5,7 @@ import { useStore } from '../../state/store'
 import { useUi } from '../../state/ui'
 import { D, parseAmount, toMoney, validateAmount } from '../../lib/money'
 import { isValidISO, today } from '../../lib/dates'
+import { useBigAmountCheck } from '../protection/Lock'
 import { computeBalances } from '../../domain/ledger'
 import type { AdjustmentTx, Currency, WalletMoveTx } from '../../domain/types'
 
@@ -15,6 +16,7 @@ export function WalletMoveForm({ mode: initialMode, currency: initialCurrency, t
   const save = useStore((s) => s.saveTransaction)
   const toast = useUi((s) => s.toast)
   const f = useFmt()
+  const bigOk = useBigAmountCheck()
   const id = useRecordId(tx?.id)
   const [mode, setMode] = useState<Mode>(tx?.kind ?? initialMode)
   const [currency, setCurrency] = useState<Currency>(tx?.currency ?? initialCurrency)
@@ -46,6 +48,9 @@ export function WalletMoveForm({ mode: initialMode, currency: initialCurrency, t
       if (err || dateErr) throw new Error('Перевірте виділені поля.')
       if (mode === 'withdrawal' && parsed!.greaterThan(base)) throw new Error(`У цьому гаманці лише ${f.money(base, currency)}.`)
       if (mode === 'adjustment' && delta!.isZero()) throw new Error('Новий баланс дорівнює поточному, коригувати нічого.')
+      const added = mode === 'deposit' ? parsed! : mode === 'adjustment' ? delta! : null
+      const changed = !tx || (tx.kind === 'adjustment' ? tx.delta !== toMoney(delta!) : tx.amount !== toMoney(parsed!))
+      if (added && changed && !(await bigOk(added, currency))) return
       const now = Date.now()
       const common = { id, currency, date, note: note.trim(), createdAt: tx?.createdAt ?? now, updatedAt: now }
       if (mode === 'adjustment') await save({ ...common, kind: 'adjustment', delta: toMoney(delta!) })

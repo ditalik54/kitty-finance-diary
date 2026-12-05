@@ -6,6 +6,7 @@ import { useStore } from '../../state/store'
 import { useUi } from '../../state/ui'
 import { parseAmount, toMoney, validateAmount } from '../../lib/money'
 import { isValidISO, restamp, stampTime } from '../../lib/dates'
+import { useBigAmountCheck } from '../protection/Lock'
 import { SALARY_LABELS, isSalary } from '../../domain/salary'
 import { SALARY_CURRENCY, type IncomeExpenseTx, type SalaryType } from '../../domain/types'
 
@@ -30,12 +31,14 @@ export function SalaryAmountForm({ type, onClose }: { type: SalaryType; onClose(
   const { saving, error, run } = useSubmit()
   const err = validateAmount(amount)
   const currency = SALARY_CURRENCY[type]
+  const bigOk = useBigAmountCheck()
 
   const submit = () =>
     run(async () => {
       setTouched(true)
       if (err) throw new Error(err)
       const value = toMoney(parseAmount(amount)!)
+      if (value !== current && !(await bigOk(parseAmount(amount)!, currency))) return
       await update(type === 'bank' ? { salaryBank: value } : { salaryCash: value })
       toast(`Нова сума: ${f.money(value, currency)}`)
       onClose()
@@ -76,6 +79,7 @@ export function SalaryEditForm({ tx, onClose }: { tx: IncomeExpenseTx; onClose()
   const [note, setNote] = useState(tx.note)
   const [touched, setTouched] = useState(false)
   const { saving, error, run } = useSubmit()
+  const bigOk = useBigAmountCheck()
   const errors = {
     amount: validateAmount(amount),
     date: isValidISO(date) ? null : 'Оберіть дату',
@@ -87,6 +91,7 @@ export function SalaryEditForm({ tx, onClose }: { tx: IncomeExpenseTx; onClose()
       setTouched(true)
       if (Object.values(errors).some(Boolean)) throw new Error('Перевірте виділені поля.')
       const at = restamp(date, time, meta?.at)
+      if (toMoney(parseAmount(amount)!) !== tx.amount && !(await bigOk(parseAmount(amount)!, tx.currency))) return
       await save({
         ...tx,
         amount: toMoney(parseAmount(amount)!),

@@ -5,6 +5,7 @@ import { Bow, Button, Decor, IconButton, Modal, cx } from '../ui'
 import { navigate, type Route } from '../../state/route'
 import { useUi } from '../../state/ui'
 import { useStore } from '../../state/store'
+import { LockBadge } from '../../features/protection/Lock'
 import { PictureDialog } from '../../features/settings/PictureDialog'
 
 const NAV: { route: Route; label: string; short: string; icon: typeof Home }[] = [
@@ -46,7 +47,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex flex-col gap-6 sticky top-0 h-dvh px-5 py-7 border-r border-line bg-surface/60">
-        <Logo onPicture={() => setPicture(true)} />
+        <div className="flex items-center justify-between"><Logo onPicture={() => setPicture(true)} /><LockBadge /></div>
         <nav className="grid gap-1" aria-label="Головне меню">
           {NAV.map((n) => (
             <a
@@ -72,7 +73,10 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         <header className="lg:hidden sticky top-0 z-30 safe-top bg-bg/85 backdrop-blur-md border-b border-line/70">
           <div className="flex items-center justify-between px-4 h-14">
             <Logo onPicture={() => setPicture(true)} />
+            <div className="flex items-center gap-1">
+            <LockBadge />
             <IconButton label="Новий запис" className="bg-rose !text-white dark:!text-[#2a1018] hover:!bg-rose-strong" onClick={() => setQuick(true)}><Plus size={20} /></IconButton>
+            </div>
           </div>
         </header>
 
@@ -175,6 +179,11 @@ export function ToastHost() {
           <div key={t.id} role={t.tone === 'error' ? 'alert' : 'status'} className={cx('pointer-events-auto flex items-start gap-3 rounded-2xl px-4 py-3 shadow-xl anim-sheet text-[14px] font-semibold', t.tone === 'error' ? 'bg-[#7a2440] text-white' : 'bg-ink text-bg')}>
             <Icon size={18} className="flex-none mt-0.5" />
             <span className="flex-1">{t.message}</span>
+            {t.action && (
+              <button type="button" onClick={() => { dismiss(t.id); t.action!.run() }} className="flex-none -my-1 px-3 min-h-8 rounded-full bg-white/15 hover:bg-white/25 text-[13px] font-semibold">
+                {t.action.label}
+              </button>
+            )}
             <button type="button" aria-label="Закрити" onClick={() => dismiss(t.id)} className="opacity-70 hover:opacity-100"><X size={16} /></button>
           </div>
         )

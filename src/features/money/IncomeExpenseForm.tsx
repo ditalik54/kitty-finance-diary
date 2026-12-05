@@ -5,6 +5,7 @@ import { useStore } from '../../state/store'
 import { useUi } from '../../state/ui'
 import { D, parseAmount, toMoney, toRate, validateAmount, validateRate } from '../../lib/money'
 import { isValidISO, today } from '../../lib/dates'
+import { useBigAmountCheck } from '../protection/Lock'
 import { computeBalances } from '../../domain/ledger'
 import { METHOD_LABELS } from '../../domain/defaults'
 import type { Currency, IncomeExpenseTx, PaymentMethod } from '../../domain/types'
@@ -14,6 +15,7 @@ export function IncomeExpenseForm({ mode: initialMode, tx, onClose }: { mode: 'i
   const save = useStore((s) => s.saveTransaction)
   const { open, toast } = useUi()
   const f = useFmt()
+  const bigOk = useBigAmountCheck()
   const id = useRecordId(tx?.id)
   const [mode, setMode] = useState<'income' | 'expense'>(tx?.kind ?? initialMode)
   const [amount, setAmount] = useState(tx?.amount ?? '')
@@ -49,6 +51,7 @@ export function IncomeExpenseForm({ mode: initialMode, tx, onClose }: { mode: 'i
       if (mode === 'expense' && parsed!.greaterThan(available)) {
         throw new Error(`Недостатньо коштів у гаманці ${currency}. Доступно: ${f.money(available, currency)}.`)
       }
+      if (mode === 'income' && (!tx || tx.amount !== toMoney(parsed!) || tx.currency !== currency) && !(await bigOk(parsed!, currency))) return
       const now = Date.now()
       const record: IncomeExpenseTx = {
         id, kind: mode, currency, amount: toMoney(parsed!), rateToPln: currency === 'PLN' ? '1' : toRate(parseAmount(effectiveRate)!),

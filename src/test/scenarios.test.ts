@@ -214,3 +214,44 @@ describe('salary', () => {
     expect(parseBackup(JSON.stringify(makeBackup(S().data))).transactions.filter(isSalary)).toHaveLength(3)
   })
 })
+
+describe('protection', () => {
+  it('undoes the last change and blocks changes while the PIN lock is closed', async () => {
+    const { IndexedDbAdapter } = await import('../storage/indexeddb')
+    const { setUnlockPrompt } = await import('../state/store')
+    __resetStoreForTests()
+    await S().init(await IndexedDbAdapter.open('protect-test'))
+    await S().saveTransaction({ ...base(), id: 'p1', kind: 'deposit', currency: 'PLN', amount: '100.00' })
+    await S().saveTransaction({ ...base(), id: 'p2', kind: 'deposit', currency: 'PLN', amount: '5000.00' })
+    await S().undoLast()
+    expect(bal().PLN).toBe('100.00')
+    await S().saveTransaction({ ...base(), id: 'p1', kind: 'deposit', currency: 'PLN', amount: '150.00', createdAt: 1 })
+    await S().undoLast()
+    expect(S().data.transactions.find((t) => t.id === 'p1')).toMatchObject({ amount: '100.00' })
+    await S().deleteTransaction('p1')
+    await S().undoLast()
+    expect(bal().PLN).toBe('100.00')
+
+    await S().setPin('1234')
+    useStoreReset()
+    let asked = 0
+    setUnlockPrompt(async () => { asked++; return false })
+    await expect(S().saveTransaction({ ...base(), kind: 'deposit', currency: 'PLN', amount: '1.00' })).rejects.toThrow(/заблоковано/)
+    await expect(S().recordSalary('bank')).rejects.toThrow(/заблоковано/)
+    expect(asked).toBe(2)
+    expect(bal().PLN).toBe('100.00')
+    expect(await S().unlock('0000')).toBe(false)
+    expect(await S().unlock('1234')).toBe(true)
+    await S().saveTransaction({ ...base(), kind: 'deposit', currency: 'PLN', amount: '1.00' })
+    expect(bal().PLN).toBe('101.00')
+    // Rate refreshes and other system writes never ask for the PIN.
+    useStoreReset()
+    await S().resetPin()
+    expect(S().data.settings.lock.hash).toBe('')
+    setUnlockPrompt(null)
+  })
+})
+
+function useStoreReset() {
+  useStore.setState({ unlockedUntil: 0 })
+}

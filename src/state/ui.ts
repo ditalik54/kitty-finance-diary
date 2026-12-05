@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useStore } from './store'
 import type { Currency, Debt, DebtDirection, DebtPaymentTx, ExchangeTx, IncomeExpenseTx, AdjustmentTx, WalletMoveTx, SalaryType } from '../domain/types'
 
 export type Sheet =
@@ -20,7 +21,7 @@ export interface ConfirmRequest {
   resolve(ok: boolean): void
 }
 
-export interface Toast { id: number; message: string; tone: 'success' | 'error' | 'info' }
+export interface Toast { id: number; message: string; tone: 'success' | 'error' | 'info'; action?: { label: string; run(): void } }
 
 interface UiState {
   sheets: (Sheet & { key: number })[]
@@ -31,7 +32,7 @@ interface UiState {
   closeAll(): void
   confirm(req: Omit<ConfirmRequest, 'resolve'>): Promise<boolean>
   answerConfirm(ok: boolean): void
-  toast(message: string, tone?: Toast['tone']): void
+  toast(message: string, tone?: Toast['tone'], action?: Toast['action']): void
   dismissToast(id: number): void
 }
 
@@ -54,10 +55,23 @@ export const useUi = create<UiState>((set, get) => ({
     set({ confirmReq: null })
     r?.resolve(ok)
   },
-  toast: (message, tone = 'success') => {
+  toast: (message, tone = 'success', action) => {
     const id = seq++
-    set({ toasts: [...get().toasts, { id, message, tone }] })
-    setTimeout(() => get().dismissToast(id), tone === 'error' ? 6000 : 3200)
+    // A success toast right after a change offers to undo it.
+    const undo = useStore.getState().undo
+    if (!action && tone === 'success' && undo && Date.now() - undo.at < 2000) {
+      action = {
+        label: 'Скасувати',
+        run: () => {
+          useStore.getState().undoLast().then(
+            () => get().toast('Зміну скасовано', 'info'),
+            (e) => get().toast(errorMessage(e), 'error'),
+          )
+        },
+      }
+    }
+    set({ toasts: [...get().toasts, { id, message, tone, action }] })
+    setTimeout(() => get().dismissToast(id), tone === 'error' ? 6000 : action ? 8000 : 3200)
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 }))

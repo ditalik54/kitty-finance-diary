@@ -18,6 +18,10 @@ interface State {
   data: AppData
   sync: { status: SyncStatus; message: string; lastSyncedAt: number | null; remote: CloudMeta | null }
   live: { status: 'idle' | 'loading' | 'ok' | 'error'; message: string; checkedAt: number | null }
+  /** Until when changes are allowed without the PIN (only matters when a PIN is set). */
+  unlockedUntil: number
+  /** The last user change, so it can be undone from the toast. */
+  undo: { ops: Op[]; at: number } | null
 }
 
 interface Actions {
@@ -38,6 +42,25 @@ interface Actions {
   syncNow(): Promise<void>
   refreshRates(): Promise<void>
   recordSalary(type: SalaryType): Promise<IncomeExpenseTx>
+  /** Reverts the most recent change (if it is still recent and nothing depends on it). */
+  undoLast(): Promise<void>
+  /** Opens the lock for a while; returns false on a wrong PIN. */
+  unlock(pin: string): Promise<boolean>
+  setPin(pin: string): Promise<void>
+  /** Turns the lock off without the PIN (after a deliberate "forgot PIN" confirmation). */
+  resetPin(): Promise<void>
+  /** Asks for the PIN if the lock is closed; throws if the user backs out. */
+  ensureUnlocked(): Promise<void>
+}
+
+export const UNLOCK_MS = 5 * 60_000
+/** Registered by the UI: asks for the PIN and resolves true once unlocked. */
+let unlockPrompt: (() => Promise<boolean>) | null = null
+export const setUnlockPrompt = (fn: (() => Promise<boolean>) | null) => { unlockPrompt = fn }
+
+export async function hashPin(pin: string, salt: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${pin}`))
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 /** Who recorded a salary: the signed-in cloud account when there is one, otherwise this device. */
@@ -61,8 +84,29 @@ const serial = <T,>(fn: () => Promise<T>): Promise<T> => {
 
 export const useStore = create<State & Actions>((set, get) => {
   /** Validates, persists, then publishes the new state. Persistence happens first, so the UI never shows unsaved data. */
-  const commit = (ops: Op[], opts: { validate?: boolean; touch?: boolean } = {}) =>
-    serial(async () => {
+  const locked = () => !!get().data.settings.lock?.hash && Date.now() > get().unlockedUntil
+
+  /** Lets a change through only when the PIN lock is off or open. */
+  const guard = async () => {
+    if (!locked()) return
+    const ok = unlockPrompt ? await unlockPrompt() : false
+    if (!ok || locked()) throw new Error('Зміни заблоковано PIN-кодом.')
+  }
+
+  const inverseOf = (before: AppData, ops: Op[]): Op[] =>
+    ops
+      .map((op): Op => {
+        if (op.store === 'settings') return { type: 'put', store: 'settings', value: before.settings }
+        const id = op.type === 'put' ? (op.value as { id: string }).id : op.id
+        const prev = (before[op.store] as { id: string }[]).find((r) => r.id === id)
+        return prev ? { type: 'put', store: op.store, value: prev as never } : { type: 'delete', store: op.store, id }
+      })
+      .reverse()
+
+  /** Validates, persists, then publishes the new state. Persistence happens first, so the UI never shows unsaved data. */
+  const commit = async (ops: Op[], opts: { validate?: boolean; touch?: boolean; system?: boolean; undoable?: boolean } = {}) => {
+    if (!opts.system) await guard()
+    return serial(async () => {
       if (!adapter) throw new Error('Сховище ще не готове.')
       const before = get().data
       const after = applyOps(before, ops)
@@ -72,8 +116,13 @@ export const useStore = create<State & Actions>((set, get) => {
       }
       await adapter.commit(ops)
       set({ data: after })
+      if (!opts.system) {
+        if (after.settings.lock?.hash) set({ unlockedUntil: Date.now() + UNLOCK_MS })
+        if (opts.undoable !== false) set({ undo: { ops: inverseOf(before, ops), at: Date.now() } })
+      }
       if (opts.touch !== false) schedulePush()
     })
+  }
 
   const schedulePush = () => {
     if (!get().data.settings.cloudSync) return
@@ -104,6 +153,34 @@ export const useStore = create<State & Actions>((set, get) => {
     data: emptyData(),
     sync: { status: 'off', message: '', lastSyncedAt: null, remote: null },
     live: { status: 'idle', message: '', checkedAt: null },
+    unlockedUntil: 0,
+    undo: null,
+
+    async undoLast() {
+      const u = get().undo
+      if (!u) throw new Error('Немає що скасовувати.')
+      set({ undo: null })
+      await commit(u.ops, { undoable: false })
+    },
+
+    async unlock(pin) {
+      const { salt, hash } = get().data.settings.lock
+      if (!hash) return true
+      if ((await hashPin(pin, salt)) !== hash) return false
+      set({ unlockedUntil: Date.now() + UNLOCK_MS })
+      return true
+    },
+
+    async setPin(pin) {
+      if (!/^\d{4,6}$/.test(pin)) throw new Error('PIN має містити 4–6 цифр.')
+      const salt = crypto.randomUUID()
+      await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, lock: { salt, hash: await hashPin(pin, salt) }, updatedAt: Date.now() } }], { validate: false, undoable: false })
+    },
+
+    ensureUnlocked: () => guard(),
+
+    resetPin: () =>
+      commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, lock: { salt: '', hash: '' }, updatedAt: Date.now() } }], { validate: false, system: true }),
 
     async init(custom) {
       try {
@@ -125,6 +202,7 @@ export const useStore = create<State & Actions>((set, get) => {
     },
 
     async recordSalary(type) {
+      await guard()
       const tx = buildSalaryTx(get().data, type, currentUserId(), crypto.randomUUID())
       await commit([{ type: 'put', store: 'transactions', value: tx }])
       return tx
@@ -165,27 +243,34 @@ export const useStore = create<State & Actions>((set, get) => {
     updateSettings: (patch) =>
       commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, ...patch, updatedAt: Date.now() } }], { validate: false }),
 
-    restore: (incoming) =>
-      serial(async () => {
+    restore: async (incoming) => {
+      await guard()
+      set({ undo: null })
+      return serial(async () => {
         if (!adapter) throw new Error('Сховище ще не готове.')
-        const keep = get().data.settings.cloudSync
+        const keep = get().data.settings
         const data = normalise(incoming)
-        data.settings.cloudSync = keep
+        data.settings.cloudSync = keep.cloudSync
+        data.settings.lock = keep.lock // a backup never brings in an unknown PIN
         await adapter.replaceAll(data)
         set({ data })
         schedulePush()
-      }),
+      })
+    },
 
-    eraseAll: () =>
-      serial(async () => {
+    eraseAll: async () => {
+      await guard()
+      set({ undo: null })
+      return serial(async () => {
         if (!adapter) throw new Error('Сховище ще не готове.')
         const keep = get().data.settings
         const data = emptyData()
-        data.settings = { ...data.settings, theme: keep.theme, cloudSync: keep.cloudSync, avatar: keep.avatar }
+        data.settings = { ...data.settings, theme: keep.theme, cloudSync: keep.cloudSync, avatar: keep.avatar, lock: keep.lock, bigAmount: keep.bigAmount }
         await adapter.replaceAll(data)
         set({ data })
         schedulePush()
-      }),
+      })
+    },
 
     async loadDemo() {
       const { data } = get()
@@ -208,7 +293,7 @@ export const useStore = create<State & Actions>((set, get) => {
           setSync({ status: 'conflict', message: 'Хмарна копія вже існує.', remote })
           return
         }
-        await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, cloudSync: true } }], { validate: false, touch: false })
+        await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, cloudSync: true } }], { validate: false, touch: false, system: true })
         if (choice === 'pull') {
           const pulled = await cloudPull()
           if (pulled) await applyRemote(pulled.data, pulled.meta)
@@ -221,7 +306,7 @@ export const useStore = create<State & Actions>((set, get) => {
     },
 
     async disableSync() {
-      await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, cloudSync: false } }], { validate: false, touch: false })
+      await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, cloudSync: false } }], { validate: false, touch: false, system: true })
       setSync({ status: 'off', message: '' })
     },
 
@@ -232,7 +317,7 @@ export const useStore = create<State & Actions>((set, get) => {
         const r = await fetchNbpRates()
         const s = get().data.settings
         if (s.rates.USD !== r.USD || s.rates.EUR !== r.EUR || s.ratesDate !== r.date) {
-          await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, rates: { USD: r.USD, EUR: r.EUR }, ratesDate: r.date, updatedAt: Date.now() } }], { validate: false })
+          await commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, rates: { USD: r.USD, EUR: r.EUR }, ratesDate: r.date, updatedAt: Date.now() } }], { validate: false, system: true })
         }
         set({ live: { status: 'ok', message: '', checkedAt: Date.now() } })
       } catch {

@@ -118,6 +118,7 @@ button {
     background: radial-gradient(90% 70% at 100% 0%, rgb(255 255 255 / .22), transparent 60%);
     pointer-events: none;
   }
+  .hold-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
   .salary-btn:hover { filter: brightness(1.05); }
   .salary-btn:active { transform: scale(.985); }
   .salary-btn:disabled { filter: saturate(.7) brightness(.95); cursor: progress; }

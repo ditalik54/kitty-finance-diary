@@ -1,3 +1,4 @@
+import { ProtectionSettings } from '../protection/Lock'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CloudUpload, Download, FileJson, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Button, Card, Field, PageHeader, Segmented, Toggle, useFmt } from '../../components/ui'
@@ -115,6 +116,9 @@ export function SettingsPage() {
       <PageHeader title="Налаштування" subtitle="Параметри, курси, категорії та ваші дані." />
       <div className="grid lg:grid-cols-2 gap-5 items-start">
         <div className="grid gap-5">
+          <Section title="Захист від випадкових змін" text="Щоб ніщо не додалося й не змінилося випадково.">
+            <ProtectionSettings />
+          </Section>
           <Section title="Відображення" text="Як показуються суми та загальний баланс.">
             <div className="grid gap-4">
               <div className="grid gap-1.5">

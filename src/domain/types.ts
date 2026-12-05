@@ -146,6 +146,10 @@ export interface Settings {
   /** Fixed salary amounts used by the Salary buttons ('' until configured). */
   salaryBank: string
   salaryCash: string
+  /** Optional PIN lock against accidental changes ('' hash = off). */
+  lock: { salt: string; hash: string }
+  /** Ask for confirmation when adding more than this many PLN (equivalent) at once. '' = off. */
+  bigAmount: string
   demoMode: boolean
   cloudSync: boolean
   updatedAt: number

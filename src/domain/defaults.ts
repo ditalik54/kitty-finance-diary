@@ -59,6 +59,8 @@ export function defaultSettings(): Settings {
     avatar: '',
     salaryBank: '',
     salaryCash: '',
+    lock: { salt: '', hash: '' },
+    bigAmount: '10000',
     demoMode: false,
     cloudSync: false,
     updatedAt: 0,
