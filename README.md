@@ -1,21 +1,23 @@
 # Kitty Finance Diary 🎀
 
-Personal finance diary: PLN / USD / EUR wallets, income & expenses, currency exchange journal, debts, history, settings.
+Особистий фінансовий щоденник: гаманці PLN / USD / EUR, доходи й витрати, журнал обміну валют, борги, історія транзакцій і налаштування.
 
-Stack: React 19 + TypeScript + Tailwind CSS 4 + Lucide + Recharts + IndexedDB (idb) + decimal.js + zustand.
+Стек: React 19, TypeScript, Tailwind CSS 4, Lucide, Recharts, IndexedDB (idb), decimal.js, zustand.
 
-## Run
+## Запуск
+
     npm install
-    npm run dev        # development
-    npm test           # domain + persistence scenarios (vitest, fake-indexeddb)
-    npm run build      # one self-contained file: dist/index.html
+    npm run dev        # режим розробки
+    npm test           # перевірки логіки та збереження даних (vitest)
+    npm run build      # один самодостатній файл: dist/index.html
 
-## Structure
-- `src/domain`   types, ledger (balances derived from records), reports, history, backup/CSV — no UI
-- `src/lib`      decimal money helpers, dates
-- `src/storage`  StorageAdapter interface; IndexedDB (default), localStorage and memory fallbacks; optional opt-in private cloud sync
-- `src/state`    zustand store (validate → persist → publish), UI state, hash routing
-- `src/features` one folder per section, forms included
-- `src/components` UI primitives and layout
+## Структура
 
-Money is stored as decimal strings and only computed with Decimal. Wallet balances are never stored: they are recomputed from transactions and debts, so edits and deletes always stay consistent.
+- `src/domain` — типи, облік (баланси рахуються із записів), звіти, історія, резервні копії та CSV, без UI
+- `src/lib` — точна десяткова арифметика для грошей, дати
+- `src/storage` — інтерфейс сховища; IndexedDB (основне), запасні localStorage і пам’ять; необов’язкова приватна синхронізація
+- `src/state` — стан застосунку (перевірка → збереження → показ), стан інтерфейсу, навігація
+- `src/features` — окрема папка для кожного розділу разом із формами
+- `src/components` — базові елементи інтерфейсу та макет
+
+Суми зберігаються як десяткові рядки й рахуються лише через Decimal. Баланси гаманців ніде не зберігаються: вони щоразу перераховуються з транзакцій і боргів, тому після редагування чи видалення все лишається узгодженим.
