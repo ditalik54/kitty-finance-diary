@@ -1,3 +1,4 @@
+import { primeAudioOnFirstTouch } from './lib/meowSound'
 import { MemeHost } from './components/layout/MemeHost'
 import { useEffect } from 'react'
 import { useStore } from './state/store'
@@ -24,6 +25,8 @@ import { UpdateBanner } from './components/layout/UpdateBanner'
 import { LockHost } from './features/protection/Lock'
 import { SalaryPage } from './features/salary/SalaryPage'
 import { CategoryManager } from './features/settings/CategoryManager'
+
+primeAudioOnFirstTouch()
 
 function useTheme() {
   const theme = useStore((s) => s.data.settings.theme)

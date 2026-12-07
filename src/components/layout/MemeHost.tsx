@@ -13,9 +13,12 @@ const MEMES = {
 } as const
 export type MemeKind = keyof typeof MEMES
 
+import { playMemeSound } from '../../lib/meowSound'
+
 let listener: ((k: MemeKind) => void) | null = null
 export function showMeme(kind: MemeKind) {
   listener?.(kind)
+  playMemeSound(kind)
 }
 
 export function MemeHost() {

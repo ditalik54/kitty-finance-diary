@@ -1,4 +1,5 @@
 import { ProtectionSettings } from '../protection/Lock'
+import { playMemeSound, setSoundEnabled, soundEnabled } from '../../lib/meowSound'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CloudUpload, Download, FileJson, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Button, Card, Field, PageHeader, Segmented, Toggle, useFmt } from '../../components/ui'
@@ -118,6 +119,9 @@ export function SettingsPage() {
         <div className="grid gap-5">
           <Section title="Захист від випадкових змін" text="Щоб ніщо не додалося й не змінилося випадково.">
             <ProtectionSettings />
+          </Section>
+          <Section title="Меми та звуки" text="Котики й мавпочка вискакують, коли записуєте зарплату, борг чи погашення.">
+            <MemeSoundToggle />
           </Section>
           <Section title="Відображення" text="Як показуються суми та загальний баланс.">
             <div className="grid gap-4">
@@ -248,6 +252,25 @@ export function SettingsPage() {
           </Section>
           )}
         </div>
+      </div>
+    </div>
+  )
+}
+
+function MemeSoundToggle() {
+  const [on, setOn] = useState(soundEnabled)
+  return (
+    <div className="grid gap-2">
+      <Toggle
+        checked={on}
+        onChange={(v) => { setSoundEnabled(v); setOn(v); if (v) playMemeSound('salary') }}
+        label="Звуки котиків"
+        description="Грають на повну гучність. Гучність телефона задається його кнопками."
+      />
+      <div className="flex flex-wrap gap-2">
+        {([['salary', 'Зарплата'], ['debt', 'Новий борг'], ['repay', 'Погашення']] as const).map(([k, l]) => (
+          <Button key={k} size="sm" variant="soft" disabled={!on} onClick={() => playMemeSound(k)}>▶ {l}</Button>
+        ))}
       </div>
     </div>
   )
