@@ -29,6 +29,7 @@ create table if not exists public.kitty_link_tokens (
   expires_at timestamptz not null,
   used_at timestamptz
 );
+create index if not exists kitty_link_tokens_account on public.kitty_link_tokens (account_id);
 
 create table if not exists public.kitty_backups (
   id bigserial primary key,
@@ -58,6 +59,8 @@ create table if not exists public.kitty_outbox (
   sent_at timestamptz
 );
 create index if not exists kitty_outbox_due on public.kitty_outbox (next_attempt_at) where status = 'pending';
+create index if not exists kitty_outbox_account on public.kitty_outbox (account_id, status);
+create index if not exists kitty_outbox_backup on public.kitty_outbox (backup_id);
 
 create table if not exists public.kitty_tg_updates (
   update_id bigint primary key,
