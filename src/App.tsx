@@ -19,6 +19,7 @@ import { RepayForm } from './features/debts/RepayForm'
 import { DebtProfile } from './features/debts/DebtProfile'
 import { SalaryAmountForm, SalaryEditForm } from './features/salary/SalaryForms'
 import { ScanDocViewer, ScanExpense } from './features/scan/ScanExpense'
+import { UpdateBanner } from './components/layout/UpdateBanner'
 import { LockHost } from './features/protection/Lock'
 import { SalaryPage } from './features/salary/SalaryPage'
 import { CategoryManager } from './features/settings/CategoryManager'
@@ -114,6 +115,7 @@ export default function App() {
       <SheetHost />
       <ConfirmHost />
       <LockHost />
+      <UpdateBanner />
       <ToastHost />
     </>
   )
