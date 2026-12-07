@@ -1,6 +1,6 @@
 /* Kitty offline support: the app shell is cached so the diary opens without internet.
    Pages are fetched network-first, so a new version shows up as soon as you are online. */
-const CACHE = 'kitty-v11'
+const CACHE = 'kitty-v12'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png']
 
 self.addEventListener('install', (e) => {
@@ -34,8 +34,9 @@ self.addEventListener('fetch', (e) => {
   }
   if (url.origin !== self.location.origin) return
   // Own files: network-first, cache fallback (offline).
+  // cache:'no-cache' makes the browser re-check the server, so a fresh deploy is picked up at once.
   e.respondWith(
-    fetch(req)
+    fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone()

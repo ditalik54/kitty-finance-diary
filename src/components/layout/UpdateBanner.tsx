@@ -22,7 +22,7 @@ export function UpdateBanner() {
     void check()
     const onVis = () => void check()
     document.addEventListener('visibilitychange', onVis)
-    const t = setInterval(check, 10 * 60_000)
+    const t = setInterval(check, 2 * 60_000)
     return () => { stop = true; document.removeEventListener('visibilitychange', onVis); clearInterval(t) }
   }, [])
   if (!fresh) return null
