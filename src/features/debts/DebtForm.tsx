@@ -19,7 +19,9 @@ export function DebtForm({ debt, direction: dir0, onClose }: { debt?: Debt; dire
   const [amount, setAmount] = useState(debt?.amount ?? '')
   const [currency, setCurrency] = useState<Currency>(debt?.currency ?? 'PLN')
   const [createdDate, setCreated] = useState(debt?.createdDate ?? today())
-  const [dueDate, setDue] = useState(debt?.dueDate ?? '')
+  const [dueRaw, setDue] = useState(debt?.dueDate ?? '')
+  const [hasDue, setHasDue] = useState(!!debt?.dueDate)
+  const dueDate = hasDue ? dueRaw : ''
   const [description, setDescription] = useState(debt?.description ?? '')
   const [touched, setTouched] = useState(false)
   const { saving, error, run } = useSubmit()
@@ -88,9 +90,18 @@ export function DebtForm({ debt, direction: dir0, onClose }: { debt?: Debt; dire
           <Field label="Створено" error={touched ? errs.created : null}>
             {(fid) => <input id={fid} type="date" className="field" value={createdDate} onChange={(e) => setCreated(e.target.value)} />}
           </Field>
-          <Field label="Повернути до" error={touched ? errs.due : null}>
-            {(fid) => <input id={fid} type="date" className="field" value={dueDate} onChange={(e) => setDue(e.target.value)} />}
-          </Field>
+          {hasDue ? (
+            <Field label="Повернути до" error={touched ? errs.due : null} hint={<button type="button" className="text-rose font-semibold" onClick={() => setHasDue(false)}>Прибрати дату повернення</button>}>
+              {(fid) => <input id={fid} type="date" className="field" value={dueRaw} min={createdDate || undefined} onChange={(e) => setDue(e.target.value)} />}
+            </Field>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-semibold text-muted">Повернути до (необов’язково)</span>
+              <button type="button" onClick={() => setHasDue(true)} className="field text-left text-muted border-dashed hover:text-rose hover:border-rose">
+                + Додати дату повернення
+              </button>
+            </div>
+          )}
         </div>
         <Field label="Опис">
           {(fid) => <input id={fid} className="field" value={description} maxLength={160} placeholder="За що цей борг?" onChange={(e) => setDescription(e.target.value)} />}
