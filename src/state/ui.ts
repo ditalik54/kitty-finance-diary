@@ -21,7 +21,7 @@ export interface ConfirmRequest {
   resolve(ok: boolean): void
 }
 
-export interface Toast { id: number; message: string; tone: 'success' | 'error' | 'info'; action?: { label: string; run(): void } }
+export interface Toast { id: number; message: string; tone: 'success' | 'error' | 'info'; action?: { label: string; run(): void }; expiresAt: number }
 
 interface UiState {
   sheets: (Sheet & { key: number })[]
@@ -37,6 +37,7 @@ interface UiState {
 }
 
 let seq = 1
+export const TOAST_MS = 5000
 
 export const useUi = create<UiState>((set, get) => ({
   sheets: [],
@@ -70,8 +71,9 @@ export const useUi = create<UiState>((set, get) => ({
         },
       }
     }
-    set({ toasts: [...get().toasts, { id, message, tone, action }] })
-    setTimeout(() => get().dismissToast(id), tone === 'error' ? 6000 : action ? 8000 : 3200)
+    // Only one toast at a time: a new one replaces the previous, so they never pile up or repeat.
+    set({ toasts: [{ id, message, tone, action, expiresAt: Date.now() + TOAST_MS }] })
+    setTimeout(() => get().dismissToast(id), TOAST_MS)
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 }))

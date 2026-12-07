@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Coins, ArrowLeftRight, BookOpen, HandCoins, Home, MoreHorizontal, Plus, Settings, Wallet, ReceiptText, X, CheckCircle2, AlertCircle, Info } from 'lucide-react'
 import { Bow, Button, Decor, IconButton, Modal, cx } from '../ui'
 import { navigate, type Route } from '../../state/route'
-import { useUi } from '../../state/ui'
+import { TOAST_MS, useUi } from '../../state/ui'
 import { useStore } from '../../state/store'
 import { LockBadge } from '../../features/protection/Lock'
 import { PictureDialog } from '../../features/settings/PictureDialog'
@@ -168,23 +168,54 @@ export function ConfirmHost() {
   )
 }
 
+/** Seconds left, shown inside a ring that empties as the toast runs out. */
+function ToastCountdown({ expiresAt }: { expiresAt: number }) {
+  const left = useTimeLeft(expiresAt)
+  const r = 13
+  const c = 2 * Math.PI * r
+  return (
+    <svg viewBox="0 0 32 32" className="w-8 h-8 -rotate-90" aria-hidden>
+      <circle cx="16" cy="16" r={r} fill="none" stroke="currentColor" strokeOpacity=".2" strokeWidth="2.5" />
+      <circle cx="16" cy="16" r={r} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - left / TOAST_MS)} style={{ transition: 'stroke-dashoffset .25s linear' }} />
+      <text x="16" y="16" transform="rotate(90 16 16)" textAnchor="middle" dominantBaseline="central" fontSize="12" fontWeight="700" fill="currentColor">{Math.ceil(left / 1000)}</text>
+    </svg>
+  )
+}
+
+/** Thin bar along the bottom edge that shrinks with the countdown. */
+function ToastTimer({ expiresAt }: { expiresAt: number }) {
+  const left = useTimeLeft(expiresAt)
+  return <span aria-hidden className="absolute left-0 bottom-0 h-[3px] bg-current opacity-30" style={{ width: `${(left / TOAST_MS) * 100}%`, transition: 'width .25s linear' }} />
+}
+
+function useTimeLeft(expiresAt: number) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(t)
+  }, [])
+  return Math.max(0, expiresAt - now)
+}
+
 export function ToastHost() {
   const toasts = useUi((s) => s.toasts)
   const dismiss = useUi((s) => s.dismissToast)
   return createPortal(
     <div className="fixed z-[60] left-1/2 -translate-x-1/2 top-3 lg:top-auto lg:bottom-6 grid gap-2 w-[min(92vw,420px)] pointer-events-none" aria-live="polite">
-      {toasts.slice(-2).map((t) => {
+      {toasts.slice(-1).map((t) => {
         const Icon = t.tone === 'error' ? AlertCircle : t.tone === 'info' ? Info : CheckCircle2
         return (
-          <div key={t.id} role={t.tone === 'error' ? 'alert' : 'status'} className={cx('pointer-events-auto flex items-start gap-3 rounded-2xl px-4 py-3 shadow-xl anim-sheet text-[14px] font-semibold', t.tone === 'error' ? 'bg-[#7a2440] text-white' : 'bg-ink text-bg')}>
-            <Icon size={18} className="flex-none mt-0.5" />
+          <div key={t.id} role={t.tone === 'error' ? 'alert' : 'status'} className={cx('relative overflow-hidden pointer-events-auto flex items-center gap-3 rounded-2xl px-4 py-3 shadow-xl anim-sheet text-[14px] font-semibold', t.tone === 'error' ? 'bg-[#7a2440] text-white' : 'bg-ink text-bg')}>
+            <ToastTimer expiresAt={t.expiresAt} />
+            <Icon size={18} className="flex-none" />
             <span className="flex-1">{t.message}</span>
             {t.action && (
-              <button type="button" onClick={() => { dismiss(t.id); t.action!.run() }} className="flex-none -my-1 px-3 min-h-8 rounded-full bg-white/15 hover:bg-white/25 text-[13px] font-semibold">
+              <button type="button" onClick={() => { dismiss(t.id); t.action!.run() }} className="flex-none -my-1 px-3 min-h-8 rounded-full ring-1 ring-current/30 hover:ring-current/60 text-[13px] font-semibold">
                 {t.action.label}
               </button>
             )}
-            <button type="button" aria-label="Закрити" onClick={() => dismiss(t.id)} className="opacity-70 hover:opacity-100"><X size={16} /></button>
+            <span className="flex-none -my-1 opacity-80"><ToastCountdown expiresAt={t.expiresAt} /></span>
+            <button type="button" aria-label="Закрити" onClick={() => dismiss(t.id)} className="grid place-items-center w-7 h-7 -my-1 -mr-1.5 flex-none opacity-70 hover:opacity-100"><X size={16} /></button>
           </div>
         )
       })}

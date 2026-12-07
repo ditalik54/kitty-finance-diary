@@ -10,14 +10,12 @@ import { debtOverview, displayRates, monthlySeries, periodSummary, pnlItems, tot
 import { buildHistory } from '../../domain/history'
 import { convert, D, formatNumber } from '../../lib/money'
 import { fromISO, lastMonths, presetRange } from '../../lib/dates'
-import { CURRENCIES, type DisplayRateSource } from '../../domain/types'
+import { CURRENCIES } from '../../domain/types'
 import { TxRow } from '../history/TxRow'
 
-const SOURCE_LABEL: Record<DisplayRateSource, string> = { manual: 'Поточні курси', average: 'Середній курс купівлі', last: 'Останній курс обміну' }
 
 export function Dashboard() {
   const data = useStore((s) => s.data)
-  const updateSettings = useStore((s) => s.updateSettings)
   const open = useUi((s) => s.open)
   const live = useStore((st) => st.live)
   const refreshRates = useStore((st) => st.refreshRates)
@@ -70,17 +68,6 @@ export function Dashboard() {
           {f.money(total, s.dashboardCurrency)}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
-          <label className="flex items-center gap-2">
-            <span>Перераховано за</span>
-            <select
-              className="field !min-h-9 !py-1 !pl-3 !text-[13.5px] !w-auto !rounded-full"
-              value={s.displayRateSource}
-              onChange={(e) => void updateSettings({ displayRateSource: e.target.value as DisplayRateSource })}
-              aria-label="Курс для загального балансу"
-            >
-              {Object.entries(SOURCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
           <span className="num">USD {formatNumber(rates.USD, f.locale)} · EUR {formatNumber(rates.EUR, f.locale)}</span>
           {s.displayRateSource === 'manual' && s.autoRates && (
             <button type="button" onClick={() => void refreshRates()} disabled={live.status === 'loading'} className="inline-flex items-center gap-1.5 text-faint hover:text-rose min-h-9" title="Оновити курси НБП">
