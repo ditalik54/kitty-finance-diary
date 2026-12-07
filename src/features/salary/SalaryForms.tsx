@@ -120,7 +120,7 @@ export function SalaryEditForm({ tx, onClose }: { tx: IncomeExpenseTx; onClose()
           {(fid) => <input id={fid} className="field num text-[20px] font-semibold" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoComplete="off" />}
         </Field>
         <LockedCurrency type={type} />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4 [&>*]:min-w-0">
           <Field label="Дата" error={touched ? errors.date : null}>
             {(fid) => <input id={fid} type="date" className="field" value={date} onChange={(e) => setDate(e.target.value)} />}
           </Field>

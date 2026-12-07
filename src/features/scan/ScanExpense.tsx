@@ -110,7 +110,7 @@ export function ScanExpense({ docType: initialType, onClose }: { docType?: ScanD
       setMerchant(r.merchant)
       setAmount(r.total)
       setDocCur(r.currency)
-      setDate(r.date) // left empty when not found: the user picks it
+      setDate(r.date || today()) // not found: today, still marked "не знайдено" so the user checks it
       setTime(r.time)
       setCategoryId(cat)
       setMethod(r.method || (docType === 'bank' ? 'card' : 'other'))
@@ -386,7 +386,7 @@ export function ScanExpense({ docType: initialType, onClose }: { docType?: ScanD
             {charged.on && <p className="text-[12.5px] text-faint">Окремий запис обміну не створюється: витрата спишеться з обраного гаманця.</p>}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <Field label="Дата" error={touched ? errors.date : null} hint={confBadge(scan.confidence.date)}>
               {(fid) => <input id={fid} type="date" className="field" value={date} onChange={(e) => setDate(e.target.value)} />}
             </Field>

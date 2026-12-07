@@ -1,7 +1,6 @@
 import { startTelegramSync } from './lib/telegram'
 import { primeAudioOnFirstTouch } from './lib/meowSound'
 import { MemeHost } from './components/layout/MemeHost'
-import { PhoneSync } from './components/layout/PhoneSync'
 import { useEffect } from 'react'
 import { useStore } from './state/store'
 import { useUi } from './state/ui'
@@ -136,7 +135,6 @@ export default function App() {
       <UpdateBanner />
       <ToastHost />
       <MemeHost />
-      <PhoneSync />
     </>
   )
 }

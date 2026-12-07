@@ -135,6 +135,20 @@ button {
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+.field[type='date'],
+.field[type='time'] {
+  /* iOS Safari gives date/time inputs a wide intrinsic size: keep them inside their column */
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+.field::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.4em;
+}
 .field:focus {
   border-color: var(--rose);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--rose) 18%, transparent);
