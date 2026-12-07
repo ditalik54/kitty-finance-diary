@@ -26,25 +26,22 @@ export function MemeHost() {
   }, [])
   useEffect(() => {
     if (!kind) return
-    const t = setTimeout(() => setKind(null), 4000)
+    const t = setTimeout(() => setKind(null), 2000)
     return () => clearTimeout(t)
   }, [kind, n])
   if (!kind) return null
   const m = MEMES[kind]
+  // A tiny sticker (about 1 cm) that slides in at the right edge for two seconds and never blocks the screen.
   return createPortal(
-    <div
-      role="dialog"
-      aria-label={m.caption}
+    <img
+      key={n}
+      src={m.src}
+      alt={m.caption}
+      title={m.caption}
+      role="img"
       data-testid={`meme-${kind}`}
-      onClick={() => setKind(null)}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45 backdrop-blur-[2px] px-6 anim-fade cursor-pointer"
-    >
-      <figure key={n} className="anim-sheet w-full max-w-[340px] rounded-[28px] bg-white dark:bg-[#2a2026] p-3 shadow-2xl text-center">
-        <img src={m.src} alt={m.alt} className="w-full rounded-[20px] object-cover" />
-        <figcaption className="font-display text-[26px] font-semibold mt-3 mb-1">{m.caption}</figcaption>
-        <p className="text-muted text-[13px] mb-1">Торкніться, щоб закрити</p>
-      </figure>
-    </div>,
+      className="meme-peek fixed z-[70] right-2 top-[42%] w-11 h-11 rounded-xl object-cover shadow-lg ring-2 ring-white dark:ring-[#2a2026] pointer-events-none"
+    />,
     document.body,
   )
 }
