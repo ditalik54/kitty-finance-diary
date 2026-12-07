@@ -248,6 +248,7 @@ async function authAccount(req: Request): Promise<{ id: string } | null> {
 async function status(accountId: string) {
   const { data: a } = await db.from('kitty_accounts')
     .select('tg_chat_id, tg_name, linked_at, auto_backup, auto_messages, daily_stats, daily_time, tz, last_backup_at, summary_at').eq('id', accountId).single()
+  if (!a) throw new Error('Акаунт не знайдено')
   const { count: pending } = await db.from('kitty_outbox').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('status', 'pending')
   const { data: failed } = await db.from('kitty_outbox').select('last_error, created_at').eq('account_id', accountId).eq('status', 'failed').order('id', { ascending: false }).limit(1).maybeSingle()
   return {
@@ -330,6 +331,7 @@ async function api(req: Request, body: Record<string, any>): Promise<Response> {
       const clientId = String(body.clientId ?? '')
       if (!/^[\w-]{8,64}$/.test(clientId)) return json({ error: 'clientId' }, 400)
       const { data: a } = await db.from('kitty_accounts').select('tg_chat_id, auto_backup, auto_messages, last_backup_hash').eq('id', acc.id).single()
+      if (!a) throw new Error('Акаунт не знайдено')
       const now = new Date().toISOString()
       if (body.summary && typeof body.summary === 'object') await db.from('kitty_accounts').update({ summary: body.summary, summary_at: now }).eq('id', acc.id)
       let backedUp = false
