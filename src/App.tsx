@@ -1,3 +1,4 @@
+import { startTelegramSync } from './lib/telegram'
 import { primeAudioOnFirstTouch } from './lib/meowSound'
 import { MemeHost } from './components/layout/MemeHost'
 import { useEffect } from 'react'
@@ -27,6 +28,7 @@ import { SalaryPage } from './features/salary/SalaryPage'
 import { CategoryManager } from './features/settings/CategoryManager'
 
 primeAudioOnFirstTouch()
+let telegramStarted = false
 
 function useTheme() {
   const theme = useStore((s) => s.data.settings.theme)
@@ -78,6 +80,16 @@ export default function App() {
   }, [])
 
   // Live NBP rates: on start, every 30 minutes, and whenever the app comes back to the foreground.
+  useEffect(() => {
+    if (!ready || telegramStarted) return
+    telegramStarted = true
+    // After every saved change: a JSON backup and a short note to the linked Telegram, in the background.
+    startTelegramSync(
+      (fn) => useStore.subscribe((st, prev) => { if (prev.ready && st.data !== prev.data) fn(st.data, prev.data) }),
+      () => useStore.getState().data,
+    )
+  }, [ready])
+
   const autoRates = useStore((s) => s.data.settings.autoRates)
   useEffect(() => {
     if (!ready || !autoRates) return

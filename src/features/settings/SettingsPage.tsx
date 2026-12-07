@@ -1,4 +1,5 @@
 import { ProtectionSettings } from '../protection/Lock'
+import { TelegramSettings } from './TelegramSettings'
 import { playMemeSound, setSoundEnabled, soundEnabled } from '../../lib/meowSound'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CloudUpload, Download, FileJson, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
@@ -119,6 +120,9 @@ export function SettingsPage() {
         <div className="grid gap-5">
           <Section title="Захист від випадкових змін" text="Щоб ніщо не додалося й не змінилося випадково.">
             <ProtectionSettings />
+          </Section>
+          <Section title="Telegram" text="Резервні копії, повідомлення та статистика у вашому Telegram.">
+            <TelegramSettings />
           </Section>
           <Section title="Меми та звуки" text="Котики й мавпочка вискакують, коли записуєте зарплату, борг чи погашення.">
             <MemeSoundToggle />
