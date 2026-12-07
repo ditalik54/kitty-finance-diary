@@ -28,6 +28,8 @@ export function Dashboard() {
   const items = useMemo(() => pnlItems(data), [data])
   const month = periodSummary(items, presetRange('month'), data.categories)
   const debts = debtOverview(data, rates)
+  const iOweHere = convert(debts.iOwePln, 'PLN', s.dashboardCurrency, rates)
+  const afterDebts = total.minus(iOweHere)
   const recent = useMemo(() => buildHistory(data).slice(0, 6), [data])
   const series = monthlySeries(items, lastMonths(6)).map((m) => ({
     name: fromISO(`${m.month}-01`).toLocaleDateString('uk-UA', { month: 'short' }),
@@ -67,6 +69,13 @@ export function Dashboard() {
         <p className="num font-sans font-semibold tracking-[-0.02em] text-[clamp(34px,8vw,52px)] leading-[1.05]" data-testid="total-balance">
           {f.money(total, s.dashboardCurrency)}
         </p>
+        {debts.iOwePln.greaterThan(0) && (
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[14px]" data-testid="after-debts">
+            <span className="text-muted">Без моїх боргів:</span>
+            <span className={cx('num font-semibold text-[17px]', afterDebts.isNegative() ? 'text-[#c0476a] dark:text-[#ff9fb8]' : 'text-ink')}>{f.money(afterDebts, s.dashboardCurrency)}</span>
+            <span className="text-faint text-[12.5px]">(борги {f.money(iOweHere, s.dashboardCurrency)})</span>
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
           <span className="num">USD {formatNumber(rates.USD, f.locale)} · EUR {formatNumber(rates.EUR, f.locale)}</span>
           {s.displayRateSource === 'manual' && s.autoRates && (
