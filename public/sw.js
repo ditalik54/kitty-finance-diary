@@ -1,6 +1,6 @@
 /* Kitty offline support: the app shell is cached so the diary opens without internet.
    Pages are fetched network-first, so a new version shows up as soon as you are online. */
-const CACHE = 'kitty-v15'
+const CACHE = 'kitty-v16'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png']
 
 self.addEventListener('install', (e) => {
