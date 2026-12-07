@@ -128,6 +128,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         <Modal title="Новий запис" onClose={() => setQuick(false)}>
           <div className="grid grid-cols-2 gap-2 pb-2">
             {[
+              { label: 'Сканувати чек чи скріншот', run: () => open({ kind: 'scanExpense' }) },
               { label: 'Витрата', run: () => open({ kind: 'incomeExpense', mode: 'expense' }) },
               { label: 'Дохід', run: () => open({ kind: 'incomeExpense', mode: 'income' }) },
               { label: 'Обмін валют', run: () => open({ kind: 'exchange' }) },

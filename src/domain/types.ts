@@ -42,6 +42,37 @@ export interface IncomeExpenseTx extends BaseTx {
   details: string
   /** Present only on salary records created from the Salary page. */
   salary?: SalaryMeta
+  /** Present on expenses created from a scanned receipt or screenshot. */
+  scan?: ScanMeta
+}
+
+export type ScanDocType = 'receipt' | 'bank' | 'online'
+
+/** What was recognised on a scanned document, kept with the expense it produced. */
+export interface ScanMeta {
+  docType: ScanDocType
+  /** Id of the stored document thumbnail (device storage). '' when none was kept. */
+  docId: string
+  /** SHA-256 of the uploaded file: the same file uploaded twice is caught at once. */
+  docHash: string
+  merchant: string
+  /** Local HH:MM printed on the document, '' if not visible. */
+  time: string
+  receiptNo: string
+  txRef: string
+  vat: string
+  /** Total of the whole document in its currency (a split purchase has several records). */
+  total: string
+  /** Records of one split purchase share this id. */
+  groupId: string
+  /** Recognised text with card numbers masked. */
+  ocrText: string
+  /** Fields the user changed during review. */
+  corrections: string[]
+  /** Ids of records the user confirmed as a different purchase, plus why. */
+  duplicateCheck: { level: 'none' | 'low' | 'medium' | 'high'; against: string[]; decision: 'new' | 'none' }
+  /** Fingerprints of later documents the user confirmed are this same purchase (e.g. the bank screenshot). */
+  linkedHashes?: string[]
 }
 
 export type SalaryType = 'bank' | 'cash'

@@ -56,6 +56,7 @@ export function IncomeExpenseForm({ mode: initialMode, tx, onClose }: { mode: 'i
       const record: IncomeExpenseTx = {
         id, kind: mode, currency, amount: toMoney(parsed!), rateToPln: currency === 'PLN' ? '1' : toRate(parseAmount(effectiveRate)!),
         categoryId: catId, date, note: note.trim(), method, details: details.trim(), createdAt: tx?.createdAt ?? now, updatedAt: now,
+        ...(tx?.scan ? { scan: { ...tx.scan, corrections: [...new Set([...tx.scan.corrections, 'edited'])] } } : {}),
       }
       await save(record)
       toast(tx ? 'Зміни збережено' : mode === 'income' ? 'Дохід додано' : 'Витрату додано')

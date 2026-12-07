@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { AppData, Category, Debt, IncomeExpenseTx, SalaryType, Settings, Transaction } from '../domain/types'
 import { buildSalaryTx } from '../domain/salary'
-import { defaultCategories, defaultSettings, LEGACY_CATEGORY_NAMES } from '../domain/defaults'
+import { ADDED_CATEGORY_IDS, defaultCategories, defaultSettings, LEGACY_CATEGORY_NAMES } from '../domain/defaults'
 import { validateChange } from '../domain/ledger'
 import { demoData } from '../domain/demo'
 import { applyOps, type Op, type StorageAdapter } from '../storage/adapter'
@@ -51,6 +51,11 @@ interface Actions {
   resetPin(): Promise<void>
   /** Asks for the PIN if the lock is closed; throws if the user backs out. */
   ensureUnlocked(): Promise<void>
+  /** Saves several records in one step (a split scanned purchase) and keeps the document picture. */
+  saveScanned(txs: Transaction[], doc?: { id: string; dataUrl: string }): Promise<void>
+  loadScanDoc(id: string): Promise<string | undefined>
+  dismissDuplicate(key: string): Promise<void>
+  dismissedDuplicates(): Promise<Set<string>>
 }
 
 export const UNLOCK_MS = 5 * 60_000
@@ -179,6 +184,22 @@ export const useStore = create<State & Actions>((set, get) => {
 
     ensureUnlocked: () => guard(),
 
+    async saveScanned(txs, doc) {
+      const now = Date.now()
+      await commit(txs.map((t) => ({ type: 'put' as const, store: 'transactions' as const, value: { ...t, updatedAt: now } })))
+      if (doc && adapter) await adapter.setMeta(`doc:${doc.id}`, doc.dataUrl)
+    },
+
+    loadScanDoc: async (id) => (adapter ? adapter.getMeta<string>(`doc:${id}`) : undefined),
+
+    async dismissDuplicate(key) {
+      if (!adapter) return
+      const list = (await adapter.getMeta<string[]>('dupDismissed')) ?? []
+      if (!list.includes(key)) await adapter.setMeta('dupDismissed', [...list, key].slice(-500))
+    },
+
+    dismissedDuplicates: async () => new Set(adapter ? ((await adapter.getMeta<string[]>('dupDismissed')) ?? []) : []),
+
     resetPin: () =>
       commit([{ type: 'put', store: 'settings', value: { ...get().data.settings, lock: { salt: '', hash: '' }, updatedAt: Date.now() } }], { validate: false, system: true }),
 
@@ -188,6 +209,15 @@ export const useStore = create<State & Actions>((set, get) => {
         const loaded = await adapter.load()
         const data = normalise(loaded)
         if (!loaded) await adapter.replaceAll(data) // first run: persist defaults (categories, settings)
+        else if (!(await adapter.getMeta<boolean>('cats-v2'))) {
+          // Add categories introduced later (once, so a deliberately deleted one stays deleted).
+          const add = defaultCategories().filter((c) => ADDED_CATEGORY_IDS.includes(c.id) && !data.categories.some((x) => x.id === c.id))
+          if (add.length) {
+            await adapter.commit(add.map((c) => ({ type: 'put' as const, store: 'categories' as const, value: c })))
+            data.categories = [...data.categories, ...add]
+          }
+        }
+        await adapter.setMeta('cats-v2', true)
         deviceId = (await adapter.getMeta<string>('deviceId')) ?? ''
         if (!deviceId) {
           deviceId = crypto.randomUUID()

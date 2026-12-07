@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Tags } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Tags, ScanLine } from 'lucide-react'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
 import { Button, Card, EmptyState, PageHeader, Segmented, cx, useFmt } from '../../components/ui'
 import { PeriodFilter } from '../../components/PeriodFilter'
@@ -34,6 +34,7 @@ export function MoneyPage() {
         subtitle="Звіти в PLN, вашій основній валюті обліку."
         actions={
           <>
+            <Button variant="soft" icon={<ScanLine size={16} />} onClick={() => open({ kind: 'scanExpense' })}>Сканувати витрату</Button>
             <Button variant="primary" icon={<ArrowUpRight size={16} />} onClick={() => open({ kind: 'incomeExpense', mode: 'expense' })}>Витрата</Button>
             <Button variant="soft" icon={<ArrowDownLeft size={16} />} onClick={() => open({ kind: 'incomeExpense', mode: 'income' })}>Дохід</Button>
             <Button variant="ghost" icon={<Tags size={16} />} onClick={() => open({ kind: 'categories' })}>Категорії</Button>

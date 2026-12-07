@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Repeat, HandCoins, Scale, PiggyBank, Wallet, ScrollText, Pencil, Trash2, ChevronDown } from 'lucide-react'
+import { ScanLine, ArrowDownLeft, ArrowUpRight, Repeat, HandCoins, Scale, PiggyBank, Wallet, ScrollText, Pencil, Trash2, ChevronDown } from 'lucide-react'
 import { cx, useFmt, Button } from '../../components/ui'
 import type { HistoryItem } from '../../domain/history'
 import { KIND_LABELS } from '../../domain/defaults'
 import { useRecordActions } from '../common'
 import { useStore } from '../../state/store'
+import { useUi } from '../../state/ui'
 import { D, type Decimal } from '../../lib/money'
 import type { Currency } from '../../domain/types'
 
@@ -26,6 +27,8 @@ export function TxRow({ item, compact, only, balanceAfter }: { item: HistoryItem
   const cats = useStore((s) => s.data.categories)
   const Icon = ICONS[item.kind]
   const cat = item.categoryId ? cats.find((c) => c.id === item.categoryId) : undefined
+  const openUi = useUi((s) => s.open)
+  const scanTx = item.ref.type === 'tx' && item.ref.tx.kind === 'expense' && item.ref.tx.scan ? item.ref.tx : null
   const details = item.ref.type === 'tx' && (item.ref.tx.kind === 'income' || item.ref.tx.kind === 'expense') ? item.ref.tx.details : ''
 
   return (
@@ -67,8 +70,10 @@ export function TxRow({ item, compact, only, balanceAfter }: { item: HistoryItem
             )}
             {item.note && <><dt className="text-muted">Нотатка</dt><dd className="break-words">{item.note}</dd></>}
             {details && <><dt className="text-muted">Додатково</dt><dd className="break-words">{details}</dd></>}
+            {scanTx?.scan && <><dt className="text-muted">Скановано</dt><dd>{{ receipt: 'чек', bank: 'банківський скріншот', online: 'онлайн-покупка' }[scanTx.scan.docType]}{scanTx.scan.time ? `, ${scanTx.scan.time}` : ''}{scanTx.scan.receiptNo ? ` · чек № ${scanTx.scan.receiptNo}` : ''}</dd></>}
           </dl>
           <div className="flex gap-2">
+            {scanTx && <Button size="sm" variant="outline" icon={<ScanLine size={14} />} onClick={() => openUi({ kind: 'scanDoc', tx: scanTx })}>Документ</Button>}
             <Button size="sm" variant="soft" icon={<Pencil size={14} />} onClick={() => edit(item)}>Редагувати</Button>
             <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={() => void remove(item)}>Видалити</Button>
           </div>

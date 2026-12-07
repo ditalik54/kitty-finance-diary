@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { ArrowDownLeft, ArrowUpRight, HandCoins, PiggyBank, Repeat, ChevronRight, RefreshCw } from 'lucide-react'
+import { ScanLine, ArrowDownLeft, ArrowUpRight, HandCoins, PiggyBank, Repeat, ChevronRight, RefreshCw } from 'lucide-react'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import { Bow, Button, Card, Decor, EmptyState, Progress, SectionTitle, cx, useFmt } from '../../components/ui'
 import { useStore } from '../../state/store'
@@ -43,6 +43,7 @@ export function Dashboard() {
   const greet = hour < 5 ? 'Доброї ночі' : hour < 12 ? 'Доброго ранку' : hour < 18 ? 'Доброго дня' : 'Доброго вечора'
 
   const quick = [
+    { label: 'Сканувати чек', icon: ScanLine, run: () => open({ kind: 'scanExpense' }) },
     { label: 'Витрата', icon: ArrowUpRight, run: () => open({ kind: 'incomeExpense', mode: 'expense' }) },
     { label: 'Дохід', icon: ArrowDownLeft, run: () => open({ kind: 'incomeExpense', mode: 'income' }) },
     { label: 'Обмін', icon: Repeat, run: () => open({ kind: 'exchange' }) },

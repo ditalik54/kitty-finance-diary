@@ -17,10 +17,26 @@ async function prepare(file: File): Promise<HTMLCanvasElement> {
   ctx.filter = 'grayscale(1) contrast(1.25)'
   ctx.drawImage(bmp, 0, 0, c.width, c.height)
   bmp.close()
+  // Dark-mode screenshots (light text on dark): invert so the text becomes dark on light.
+  const sample = ctx.getImageData(0, 0, c.width, c.height).data
+  let sum = 0, n = 0
+  for (let i = 0; i < sample.length; i += 4 * 97) { sum += sample[i]; n++ }
+  if (n && sum / n < 110) {
+    ctx.filter = 'invert(1)'
+    ctx.drawImage(c, 0, 0)
+    ctx.filter = 'none'
+  }
   return c
 }
 
 export async function recognizeReceipt(file: File, onProgress?: Progress): Promise<string> {
+  return (await recognizeImage(file, onProgress)).text
+}
+
+/** A recognised word with its box as fractions of the image size (0..1). */
+export interface OcrWord { text: string; x0: number; y0: number; x1: number; y1: number }
+
+export async function recognizeImage(file: File, onProgress?: Progress): Promise<{ text: string; words: OcrWord[] }> {
   const base = new URL('ocr/', location.href).href
   onProgress?.(0.02, 'Готую фото…')
   const [{ createWorker }, image] = await Promise.all([import('tesseract.js'), prepare(file)])
@@ -37,8 +53,12 @@ export async function recognizeReceipt(file: File, onProgress?: Progress): Promi
     },
   })
   try {
-    const { data } = await worker.recognize(image)
-    return data.text
+    const { data } = await worker.recognize(image, {}, { text: true, blocks: true })
+    const words: OcrWord[] = []
+    for (const b of data.blocks ?? []) for (const p of b.paragraphs) for (const l of p.lines) for (const w of l.words) {
+      words.push({ text: w.text, x0: w.bbox.x0 / image.width, y0: w.bbox.y0 / image.height, x1: w.bbox.x1 / image.width, y1: w.bbox.y1 / image.height })
+    }
+    return { text: data.text, words }
   } finally {
     await worker.terminate()
   }

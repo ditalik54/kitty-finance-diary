@@ -165,7 +165,7 @@ describe('legacy English category names', () => {
     await a.replaceAll({ transactions: [], debts: [], categories: [{ id: 'exp-groceries', name: 'Groceries', type: 'expense', color: '#000', createdAt: 1 }, { id: 'x', name: 'Groceries', type: 'expense', color: '#000', createdAt: 2 }], settings: S().data.settings })
     __resetStoreForTests()
     await S().init(a)
-    expect(S().data.categories.map((c) => c.name)).toEqual(['Продукти', 'Groceries'])
+    expect(S().data.categories.map((c) => c.name)).toEqual(['Продукти', 'Groceries', 'Рахунки', 'Подорожі'])
   })
 })
 
@@ -293,5 +293,104 @@ PLN 42O,5O`)
 KURS 3,9000
 DO WYPŁATY 1 100,00 PLN`)
     expect(g).toMatchObject({ from: 'USD', to: 'PLN', sold: '300.00', received: '1100.00', rate: '3.9', consistent: false })
+  })
+})
+
+describe('expense scanner', async () => {
+  const { parseExpenseText, maskSensitive } = await import('../domain/expenseScan')
+  const { suggestCategory } = await import('../domain/categorize')
+  const { findDuplicates, pairKey } = await import('../domain/duplicates')
+  const { defaultCategories } = await import('../domain/defaults')
+  const cats = defaultCategories()
+  const now = new Date(2026, 11, 7)
+
+  const RECEIPT = `JERONIMO MARTINS POLSKA S.A.
+Biedronka nr 1234
+ul. Prosta 5, Warszawa
+NIP 779-10-11-327
+PARAGON FISKALNY
+Mleko 3,2% 1L 2 x3,49 6,98 C
+Chleb razowy 1 x4,99 4,99 C
+Szampon Elseve 1 x18,99 18,99 A
+Banany 1,25 kg x 5,99 7,49 C
+Jabłka 1 x7,45 7,45 C
+SPRZEDAŻ OPODATKOWANA A 18,99
+PTU A 23% 3,55
+SUMA PTU 3,90
+SUMA PLN 45,90
+Karta płatnicza 45,90
+04.12.2026 18:42
+Nr paragonu: 58213`
+
+  const BANK = `Historia
+Płatność kartą
+-45,90 PLN
+BIEDRONKA 1234 WARSZAWA
+4 gru 2026, 18:43
+Karta •••• 1234
+Numer transakcji: TX88431
+Status: Zaksięgowana`
+
+  it('reads a Polish receipt', () => {
+    const r = parseExpenseText(RECEIPT, 'receipt', now)
+    expect(r).toMatchObject({ merchant: 'Biedronka', total: '45.90', currency: 'PLN', date: '2026-12-04', time: '18:42', vat: '3.90', method: 'card', receiptNo: '58213' })
+    expect(r.confidence.currency).toBe('high')
+    expect(r.items.map((i) => i.amount)).toEqual(['6.98', '4.99', '18.99', '7.49', '7.45'])
+    expect(suggestCategory(r.merchant, cats)).toBe('exp-groceries')
+  })
+
+  it('reads a bank screenshot and never assumes PLN', () => {
+    const r = parseExpenseText(BANK, 'bank', now)
+    expect(r).toMatchObject({ merchant: 'Biedronka', total: '45.90', currency: 'PLN', date: '2026-12-04', time: '18:43', txRef: 'TX88431', method: 'card' })
+    const eur = parseExpenseText(`Płatność kartą\n-30,00 EUR\nLIDL BERLIN\n02.12.2026`, 'bank', now)
+    expect(eur).toMatchObject({ total: '30.00', currency: 'EUR', merchant: 'Lidl' })
+    const none = parseExpenseText(`Płatność\n-12,50\nSKLEP U ANI\n02.12.2026`, 'bank', now)
+    expect(none.currency).toBe('')
+    expect(none.confidence.currency).toBe('missing')
+  })
+
+  it('masks card numbers and CVV', () => {
+    const m = maskSensitive('Karta 4111 1111 1111 1234 CVV 123 i 5500-0000-0000-0004')
+    expect(m).not.toMatch(/4111|5500/)
+    expect(m).toMatch(/•••• 1234/)
+    expect(m).toMatch(/CVV •••/)
+    expect(maskSensitive('Karta 4111 1111 111 1234')).toBe('Karta •••• 1234')
+  })
+
+  const existing = (over: Record<string, unknown>) => ({
+    id: 'e1', kind: 'expense' as const, currency: 'PLN' as const, amount: '45.90', rateToPln: '1', categoryId: 'exp-groceries', method: 'card' as const,
+    details: '', note: 'Biedronka', date: '2026-12-04', createdAt: 1, updatedAt: 1, ...over,
+  })
+  const q = { amount: '45.90', currency: 'PLN', merchant: 'BIEDRONKA 1234 WARSZAWA', date: '2026-12-04', time: '18:43', receiptNo: '', txRef: 'TX88431', method: 'card', docHash: 'bank1' }
+  const scanOf = (o: Record<string, unknown>) => ({ docType: 'receipt', docId: '', docHash: 'r1', merchant: 'Biedronka', time: '18:42', receiptNo: '58213', txRef: '', vat: '', total: '45.90', groupId: 'g1', ocrText: '', corrections: [], duplicateCheck: { level: 'none', against: [], decision: 'new' }, ...o })
+
+  it('scenario A: receipt saved, later bank screenshot → high confidence duplicate', () => {
+    const tx = existing({ scan: scanOf({}) })
+    const d = findDuplicates(q, [tx as never])
+    expect(d[0].level).toBe('high')
+    expect(d[0].reasons.join(' ')).toMatch(/сума/)
+  })
+
+  it('scenario B: bank first, then receipt — works in reverse', () => {
+    const tx = existing({ note: 'BIEDRONKA 1234 WARSZAWA', scan: scanOf({ docType: 'bank', docHash: 'bank1', merchant: 'BIEDRONKA 1234 WARSZAWA', time: '18:43', receiptNo: '', txRef: 'TX88431', groupId: 'g2' }) })
+    const d = findDuplicates({ ...q, merchant: 'Biedronka', time: '18:42', txRef: '', receiptNo: '58213', docHash: 'r1' }, [tx as never])
+    expect(['high', 'medium']).toContain(d[0].level)
+  })
+
+  it('scenario C: two purchases with the same amount, store and day but different time/receipt → not high', () => {
+    const tx = existing({ scan: scanOf({ time: '09:05', receiptNo: '11111' }) })
+    const d = findDuplicates({ ...q, docType: 'receipt', time: '19:30', receiptNo: '22222', txRef: '' } as never, [tx as never])
+    expect(d[0].level).toBe('medium') // the user is asked, nothing is merged or blocked
+  })
+
+  it('a manual expense with the same amount and date only is at most medium', () => {
+    const d = findDuplicates({ ...q, merchant: '', txRef: '', time: '' }, [existing({ note: '' }) as never])
+    expect(d.every((x) => x.level !== 'high')).toBe(true)
+  })
+
+  it('the same file twice is always high, and dismissed pairs are not repeated', () => {
+    const tx = existing({ scan: scanOf({ docHash: 'same' }) })
+    expect(findDuplicates({ ...q, docHash: 'same' }, [tx as never])[0].level).toBe('high')
+    expect(findDuplicates({ ...q, docHash: 'bank1' }, [tx as never], new Set([pairKey('bank1', 'g1')]))).toHaveLength(0)
   })
 })

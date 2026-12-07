@@ -18,6 +18,7 @@ import { DebtForm } from './features/debts/DebtForm'
 import { RepayForm } from './features/debts/RepayForm'
 import { DebtProfile } from './features/debts/DebtProfile'
 import { SalaryAmountForm, SalaryEditForm } from './features/salary/SalaryForms'
+import { ScanDocViewer, ScanExpense } from './features/scan/ScanExpense'
 import { LockHost } from './features/protection/Lock'
 import { SalaryPage } from './features/salary/SalaryPage'
 import { CategoryManager } from './features/settings/CategoryManager'
@@ -52,6 +53,8 @@ function SheetHost() {
           case 'debtProfile': return <DebtProfile key={s.key} debtId={s.debtId} onClose={close} />
           case 'categories': return <CategoryManager key={s.key} onClose={close} />
           case 'salaryAmount': return <SalaryAmountForm key={s.key} type={s.type} onClose={close} />
+          case 'scanExpense': return <ScanExpense key={s.key} docType={s.docType} onClose={close} />
+          case 'scanDoc': return <ScanDocViewer key={s.key} tx={s.tx} onClose={close} />
           case 'salaryEdit': return <SalaryEditForm key={s.key} tx={s.tx} onClose={close} />
         }
       })}

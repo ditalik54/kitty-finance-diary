@@ -9,7 +9,8 @@ export const CATEGORY_COLORS = [
 const EXPENSE: [string, string][] = [
   ['Housing', 'Житло'], ['Groceries', 'Продукти'], ['Restaurants & Food', 'Ресторани та їжа'], ['Transportation', 'Транспорт'],
   ['Fuel', 'Пальне'], ['Car Maintenance', 'Обслуговування авто'], ['Shopping', 'Покупки'], ['Clothing', 'Одяг'],
-  ['Entertainment', 'Розваги'], ['Health & Personal Care', "Здоров'я та догляд"], ['Subscriptions', 'Підписки'], ['Gifts', 'Подарунки'], ['Other', 'Інше'],
+  ['Entertainment', 'Розваги'], ['Health & Personal Care', "Здоров'я та догляд"], ['Subscriptions', 'Підписки'], ['Gifts', 'Подарунки'],
+  ['Bills', 'Рахунки'], ['Travel', 'Подорожі'], ['Other', 'Інше'],
 ]
 const INCOME: [string, string][] = [
   ['Salary', 'Зарплата'], ['Freelance', 'Фриланс'], ['Gifts received', 'Отримані подарунки'], ['Refunds', 'Повернення коштів'], ['Other income', 'Інші доходи'],
@@ -83,3 +84,6 @@ export const KIND_LABELS = {
 export type HistoryKind = keyof typeof KIND_LABELS
 
 export const CATEGORY_SALARY_ID = 'inc-salary'
+
+/** Categories added after the first release; existing diaries get them once. */
+export const ADDED_CATEGORY_IDS = ['exp-bills', 'exp-travel']

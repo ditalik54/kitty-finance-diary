@@ -50,3 +50,28 @@ export function renderCrop(img: HTMLImageElement, c: CropState, frame: number, s
 }
 
 export const isAvatar = (v: unknown): v is string => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(v) && v.length < 2_000_000
+
+/** SHA-256 of a file's bytes, hex. Same file → same fingerprint. */
+export async function fileHash(file: Blob): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Small JPEG copy of a document for later reference (max 900 px, ~60–120 KB). */
+export async function docThumbnail(file: Blob, max = 900, masks: { x0: number; y0: number; x1: number; y1: number }[] = []): Promise<string> {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions)
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height))
+  const c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * k)
+  c.height = Math.round(bmp.height * k)
+  const ctx = c.getContext('2d')!
+  ctx.drawImage(bmp, 0, 0, c.width, c.height)
+  bmp.close()
+  // Cover sensitive numbers (card numbers, CVV) found by OCR.
+  ctx.fillStyle = '#e9c3cf'
+  for (const m of masks) {
+    const pad = 3
+    ctx.fillRect(m.x0 * c.width - pad, m.y0 * c.height - pad, (m.x1 - m.x0) * c.width + 2 * pad, (m.y1 - m.y0) * c.height + 2 * pad)
+  }
+  return c.toDataURL('image/jpeg', 0.72)
+}
