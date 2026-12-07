@@ -71,7 +71,6 @@ export function Dashboard() {
         </p>
         {debts.iOwePln.greaterThan(0) && (
           <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[14px]" data-testid="after-debts">
-            <span className="text-muted">Без моїх боргів:</span>
             <span className={cx('num font-semibold text-[17px]', afterDebts.isNegative() ? 'text-[#c0476a] dark:text-[#ff9fb8]' : 'text-ink')}>{f.money(afterDebts, s.dashboardCurrency)}</span>
             <span className="text-faint text-[12.5px]">(борги {f.money(iOweHere, s.dashboardCurrency)})</span>
           </p>
