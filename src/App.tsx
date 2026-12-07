@@ -1,3 +1,4 @@
+import { MemeHost } from './components/layout/MemeHost'
 import { useEffect } from 'react'
 import { useStore } from './state/store'
 import { useUi } from './state/ui'
@@ -117,6 +118,7 @@ export default function App() {
       <LockHost />
       <UpdateBanner />
       <ToastHost />
+      <MemeHost />
     </>
   )
 }

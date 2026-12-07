@@ -1,3 +1,4 @@
+import { showMeme } from '../../components/layout/MemeHost'
 import { useState } from 'react'
 import { Button, Field, Modal, Segmented, useFmt } from '../../components/ui'
 import { CurrencyPicker, FormError, useRecordId, useSubmit } from '../common'
@@ -55,6 +56,7 @@ export function DebtForm({ debt, direction: dir0, onClose }: { debt?: Debt; dire
         origin, createdAt: debt?.createdAt ?? now, updatedAt: now,
       })
       toast(debt ? 'Борг оновлено' : 'Борг додано')
+      if (!debt) showMeme('debt')
       onClose()
     })
 

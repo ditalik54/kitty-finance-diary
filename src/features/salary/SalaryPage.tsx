@@ -6,6 +6,7 @@ import { useUi } from '../../state/ui'
 import { D, sum } from '../../lib/money'
 import { formatDate, stampTime, today } from '../../lib/dates'
 import { SALARY_LABELS, isSalary } from '../../domain/salary'
+import { showMeme } from '../../components/layout/MemeHost'
 import { SALARY_CURRENCY, type SalaryType } from '../../domain/types'
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Щось пішло не так')
@@ -49,6 +50,7 @@ function SalaryButton({ type }: { type: SalaryType }) {
       }
       const tx = await record(type)
       setDone(true)
+      showMeme('salary')
       toast(`Зарплату записано: ${f.money(tx.amount, currency)} · ${formatDate(tx.date, 'uk-UA', { day: 'numeric', month: 'long' })}, ${stampTime(tx.salary!.at)}`)
     } catch (e) {
       toast(errorMessage(e), 'error')

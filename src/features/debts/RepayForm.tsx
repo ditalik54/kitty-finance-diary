@@ -1,3 +1,4 @@
+import { showMeme } from '../../components/layout/MemeHost'
 import { useMemo, useState } from 'react'
 import { Button, Field, Modal, Progress, useFmt } from '../../components/ui'
 import { CurrencyPicker, FormError, useRecordId, useSubmit } from '../common'
@@ -87,6 +88,7 @@ export function RepayForm({ debtId: d0, tx, onClose }: { debtId?: string; tx?: D
       })
       const left = st!.remaining.minus(pAmount!)
       toast(left.isZero() ? `Повністю погашено. Борг «${debt!.person}» закрито.` : tx ? 'Погашення оновлено' : 'Погашення записано')
+      if (!tx) showMeme('repay')
       onClose()
     })
 
