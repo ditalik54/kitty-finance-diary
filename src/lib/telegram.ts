@@ -28,6 +28,7 @@ export interface TgConf {
   autoMessages: boolean
   dailyStats: boolean
   dailyTime: string
+  statsOnChange: boolean
   lastBackupAt: string | null
   lastBackupHash: string
   lastBackupFileId: string
@@ -40,7 +41,7 @@ export interface TgConf {
 
 const DEFAULT: TgConf = {
   token: '', botUsername: '', chatId: null, name: '', linkedAt: null,
-  autoBackup: true, autoMessages: true, dailyStats: false, dailyTime: '21:00',
+  autoBackup: true, autoMessages: true, dailyStats: false, dailyTime: '21:00', statsOnChange: true,
   lastBackupAt: null, lastBackupHash: '', lastBackupFileId: '', lastDaily: '', lastSyncAt: null, lastError: null, offset: 0, link: null,
 }
 
@@ -166,7 +167,7 @@ export function forgetBot(): TgConf {
   return c
 }
 
-export const saveTgSettings = (patch: Partial<Pick<TgConf, 'autoBackup' | 'autoMessages' | 'dailyStats' | 'dailyTime'>>) => saveConf(patch)
+export const saveTgSettings = (patch: Partial<Pick<TgConf, 'autoBackup' | 'autoMessages' | 'dailyStats' | 'dailyTime' | 'statsOnChange'>>) => saveConf(patch)
 
 export async function sendTest() {
   if (!isLinked()) throw new Error('Telegram ще не підключено.')
@@ -283,14 +284,15 @@ const writeQueue = (q: Queued[]) => localStorage.setItem(QUEUE_KEY, JSON.stringi
 export const queueSize = () => readQueue().length
 
 /** Adds a job once: a job with the same id (the same operation) is never queued twice. */
-export function enqueue(job: Job) {
+export function enqueue(job: Job, delay = job.kind === 'stats' ? 200 : 6000) {
   const q = readQueue()
   if (q.some((j) => j.id === job.id)) return
-  // One backup in the queue is enough: it always sends the newest data.
+  // One backup (and one change report) in the queue is enough: they always send the newest data.
   if (job.kind === 'backup' && !job.force && q.some((j) => j.kind === 'backup')) return
+  if (job.kind === 'stats' && job.id.startsWith('change-') && q.some((j) => j.id.startsWith('change-'))) return
   q.push({ ...job, tries: 0, next: 0 })
   writeQueue(q)
-  schedule(job.kind === 'stats' ? 200 : 6000)
+  schedule(delay)
 }
 
 let getData: (() => AppData) | null = null
@@ -402,6 +404,8 @@ export function startTelegramSync(subscribe: (fn: (after: AppData, before: AppDa
       if (lines.length) enqueue({ kind: 'notes', id: `notes-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, lines: lines.length > 8 ? [`Оновлено записів: ${lines.length}`] : lines })
     }
     if (c.autoBackup) enqueue({ kind: 'backup', id: `auto-${Date.now()}` })
+    // The fresh statistics follow the backup, as a plain-text message.
+    if (c.statsOnChange) enqueue({ kind: 'stats', id: `change-${Date.now()}` }, 6000)
   })
   const tick = () => {
     if (document.visibilityState !== 'visible' || !conf().token) return

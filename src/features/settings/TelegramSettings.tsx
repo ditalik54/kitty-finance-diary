@@ -92,6 +92,7 @@ export function TelegramSettings() {
 
       <Toggle checked={c.autoBackup} onChange={(v) => set({ autoBackup: v })} label="Автоматичні резервні копії" description="JSON-файл у Telegram після кожної зміни" />
       <Toggle checked={c.autoMessages} onChange={(v) => set({ autoMessages: v })} label="Автоматичні повідомлення" description="Короткий текст про кожну зміну" />
+      <Toggle checked={c.statsOnChange} onChange={(v) => set({ statsOnChange: v })} label="Статистика після кожної зміни" description="Разом із резервною копією, звичайним текстом" />
       <Toggle checked={c.dailyStats} onChange={(v) => set({ dailyStats: v })} label="Щоденна статистика" description="Баланс і борги звичайним текстом" />
       {c.dailyStats && (
         <>
