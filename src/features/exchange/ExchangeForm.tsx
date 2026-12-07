@@ -9,20 +9,35 @@ import { isValidISO, today } from '../../lib/dates'
 import { computeBalances } from '../../domain/ledger'
 import { settingsPlnRates } from '../../domain/reports'
 import type { Currency, ExchangeTx } from '../../domain/types'
+import { usefulGuess, type ReceiptGuess } from '../../domain/receipt'
+import { ReceiptScanButton } from './ReceiptScan'
 
-export function ExchangeForm({ tx, from: f0, to: t0, onClose }: { tx?: ExchangeTx; from?: Currency; to?: Currency; onClose(): void }) {
+export function ExchangeForm({ tx, from: f0, to: t0, prefill, onClose }: { tx?: ExchangeTx; from?: Currency; to?: Currency; prefill?: ReceiptGuess; onClose(): void }) {
   const data = useStore((s) => s.data)
   const save = useStore((s) => s.saveTransaction)
   const toast = useUi((s) => s.toast)
   const f = useFmt()
   const id = useRecordId(tx?.id)
-  const [from, setFrom] = useState<Currency>(tx?.fromCurrency ?? f0 ?? 'USD')
-  const [to, setTo] = useState<Currency>(tx?.toCurrency ?? t0 ?? 'PLN')
-  const [sold, setSold] = useState(tx?.fromAmount ?? '')
-  const [received, setReceived] = useState(tx?.toAmount ?? '')
-  const [rate, setRate] = useState(tx?.rate ?? '')
-  const [date, setDate] = useState(tx?.date ?? today())
-  const [location, setLocation] = useState(tx?.location ?? '')
+  const [from, setFrom] = useState<Currency>(tx?.fromCurrency ?? prefill?.from ?? f0 ?? 'USD')
+  const [to, setTo] = useState<Currency>(tx?.toCurrency ?? prefill?.to ?? t0 ?? 'PLN')
+  const [sold, setSold] = useState(tx?.fromAmount ?? prefill?.sold ?? '')
+  const [received, setReceived] = useState(tx?.toAmount ?? prefill?.received ?? '')
+  const [rate, setRate] = useState(tx?.rate ?? prefill?.rate ?? '')
+  const [date, setDate] = useState(tx?.date ?? (prefill?.date && prefill.date <= today() ? prefill.date : today()))
+  const [location, setLocation] = useState(tx?.location ?? prefill?.location ?? '')
+  const [scanned, setScanned] = useState<ReceiptGuess | null>(prefill && usefulGuess(prefill) ? prefill : null)
+
+  const applyScan = (g: ReceiptGuess) => {
+    if (!usefulGuess(g)) return
+    if (g.from) setFrom(g.from)
+    if (g.to) setTo(g.to)
+    setSold(g.sold ?? '')
+    setReceived(g.received ?? '')
+    setRate(g.rate ?? '')
+    if (g.date && g.date <= today()) setDate(g.date)
+    if (g.location && !location) setLocation(g.location)
+    setScanned(g)
+  }
   const [note, setNote] = useState(tx?.note ?? '')
   const [touched, setTouched] = useState(false)
   const { saving, error, run } = useSubmit()
@@ -96,6 +111,19 @@ export function ExchangeForm({ tx, from: f0, to: t0, onClose }: { tx?: ExchangeT
       }
     >
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit() }}>
+        {!tx && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[13px] text-muted">{scanned ? '' : 'Можна заповнити з фото чеку з кантора.'}</span>
+            <ReceiptScanButton label={scanned ? 'Інше фото' : 'Заповнити з фото чеку'} onResult={applyScan} />
+          </div>
+        )}
+        {scanned && (
+          <p className={'rounded-2xl px-4 py-3 text-[13.5px] ' + (scanned.consistent ? 'bg-blush-soft text-rose' : 'bg-[#fbe9d7] text-[#8a4f17] dark:bg-[#4a3420] dark:text-[#f3c48f]')}>
+            {scanned.consistent
+              ? 'Заповнено з фото: суми й курс збігаються. Перевірте напрям обміну і збережіть.'
+              : 'Заповнено з фото частково. Перевірте суми й курс: щось могло прочитатися неточно.'}
+          </p>
+        )}
         <div className="rounded-3xl bg-surface-2 border border-line p-4 grid gap-3">
           <div className="grid gap-1.5">
             <span className="text-[13px] font-semibold text-muted">Продана валюта</span>

@@ -11,12 +11,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/pol": "^1.0.0",
     "decimal.js": "^10.6.0",
     "idb": "^8.0.4",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
+    "tesseract.js": "^6.0.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

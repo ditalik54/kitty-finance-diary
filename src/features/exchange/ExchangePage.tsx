@@ -1,3 +1,4 @@
+import { ReceiptScanButton } from './ReceiptScan'
 import { useMemo } from 'react'
 import { Repeat } from 'lucide-react'
 import { Button, Card, EmptyState, PageHeader, useFmt } from '../../components/ui'
@@ -25,7 +26,7 @@ export function ExchangePage() {
       <PageHeader
         title="Обмін валют"
         subtitle="Кожен обмін переміщує гроші між двома гаманцями за точним курсом, який ви отримали. Це ніколи не дохід і не витрата."
-        actions={<Button variant="primary" icon={<Repeat size={16} />} onClick={() => open({ kind: 'exchange' })}>Записати обмін</Button>}
+        actions={<><ReceiptScanButton variant="outline" onResult={(g) => open({ kind: 'exchange', prefill: g })} /><Button variant="primary" icon={<Repeat size={16} />} onClick={() => open({ kind: 'exchange' })}>Записати обмін</Button></>}
       />
       <div className="grid sm:grid-cols-3 gap-3 mb-5">
         {(['USD', 'EUR'] as const).map((c) => (

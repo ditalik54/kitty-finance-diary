@@ -46,7 +46,7 @@ function SheetHost() {
         switch (s.kind) {
           case 'incomeExpense': return <IncomeExpenseForm key={s.key} mode={s.mode} tx={s.tx} onClose={close} />
           case 'walletMove': return <WalletMoveForm key={s.key} mode={s.mode} currency={s.currency} tx={s.tx} onClose={close} />
-          case 'exchange': return <ExchangeForm key={s.key} tx={s.tx} from={s.from} to={s.to} onClose={close} />
+          case 'exchange': return <ExchangeForm key={s.key} tx={s.tx} from={s.from} to={s.to} prefill={s.prefill} onClose={close} />
           case 'debt': return <DebtForm key={s.key} debt={s.debt} direction={s.direction} onClose={close} />
           case 'repay': return <RepayForm key={s.key} debtId={s.debtId} tx={s.tx} onClose={close} />
           case 'debtProfile': return <DebtProfile key={s.key} debtId={s.debtId} onClose={close} />

@@ -255,3 +255,43 @@ describe('protection', () => {
 function useStoreReset() {
   useStore.setState({ unlockedUntil: 0 })
 }
+
+describe('receipt parsing', async () => {
+  const { parseReceipt } = await import('../domain/receipt')
+  it('reads a Polish kantor receipt where you sell USD', () => {
+    const g = parseReceipt(`KANTOR WYMIANY WALUT "EURO-DOLAR"
+ul. Marszałkowska 10, Warszawa
+NIP 525-000-00-00
+Data: 05.12.2026 14:32
+KUPNO
+Waluta: USD
+Ilość: 500,00 USD
+Kurs: 3,9850
+Wartość: 1 992,50 PLN
+Do wypłaty: 1 992,50 PLN`)
+    expect(g).toMatchObject({ from: 'USD', to: 'PLN', sold: '500.00', received: '1992.50', rate: '3.985', date: '2026-12-05', consistent: true })
+    expect(g.location).toMatch(/KANTOR/)
+  })
+  it('reads a receipt where you buy EUR with PLN', () => {
+    const g = parseReceipt(`Kantor Centrum
+2026-12-07
+SPRZEDAŻ EUR
+Kwota 200.00 EUR
+Kurs 4.2700
+Do zapłaty 854.00 PLN`)
+    expect(g).toMatchObject({ from: 'PLN', to: 'EUR', sold: '854.00', received: '200.00', consistent: true })
+    expect(Number(g.rate)).toBeCloseTo(1 / 4.27, 5)
+  })
+  it('survives OCR slips like O for 0', () => {
+    const g = parseReceipt(`KUPNO EUR 1OO,OO
+KURS 4,2O5O
+PLN 42O,5O`)
+    expect(g).toMatchObject({ from: 'EUR', to: 'PLN', sold: '100.00', received: '420.50', consistent: true })
+  })
+  it('falls back to labelled values when the maths does not add up', () => {
+    const g = parseReceipt(`KUPNO USD 300,00
+KURS 3,9000
+DO WYPŁATY 1 100,00 PLN`)
+    expect(g).toMatchObject({ from: 'USD', to: 'PLN', sold: '300.00', received: '1100.00', rate: '3.9', consistent: false })
+  })
+})

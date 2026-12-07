@@ -1,11 +1,12 @@
 import { create } from 'zustand'
 import { useStore } from './store'
+import type { ReceiptGuess } from '../domain/receipt'
 import type { Currency, Debt, DebtDirection, DebtPaymentTx, ExchangeTx, IncomeExpenseTx, AdjustmentTx, WalletMoveTx, SalaryType } from '../domain/types'
 
 export type Sheet =
   | { kind: 'incomeExpense'; mode: 'income' | 'expense'; tx?: IncomeExpenseTx }
   | { kind: 'walletMove'; mode: 'deposit' | 'withdrawal' | 'adjustment'; currency: Currency; tx?: WalletMoveTx | AdjustmentTx }
-  | { kind: 'exchange'; tx?: ExchangeTx; from?: Currency; to?: Currency }
+  | { kind: 'exchange'; tx?: ExchangeTx; from?: Currency; to?: Currency; prefill?: ReceiptGuess }
   | { kind: 'debt'; debt?: Debt; direction?: DebtDirection }
   | { kind: 'repay'; debtId?: string; tx?: DebtPaymentTx }
   | { kind: 'debtProfile'; debtId: string }
