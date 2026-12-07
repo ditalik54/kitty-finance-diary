@@ -38,8 +38,6 @@ export function Dashboard() {
   const budget = s.monthlyBudget ? D(s.monthlyBudget) : null
   const remaining = budget ? budget.minus(month.expense) : null
   const isEmpty = !data.transactions.length && !data.debts.length
-  const hour = new Date().getHours()
-  const greet = hour < 5 ? 'Доброї ночі' : hour < 12 ? 'Доброго ранку' : hour < 18 ? 'Доброго дня' : 'Доброго вечора'
 
   const quick = [
     { label: 'Сканувати чек', icon: ScanLine, run: () => open({ kind: 'scanExpense' }) },
@@ -54,7 +52,6 @@ export function Dashboard() {
     <div className="grid gap-5">
       <header className="anim-rise">
         <p className="text-muted text-[14px]">{new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h1 className="font-display text-[34px] leading-[1.05] font-semibold">{greet}</h1>
       </header>
 
       {/* Cover page: the one big number */}
