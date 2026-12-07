@@ -87,6 +87,7 @@ export default function App() {
     startTelegramSync(
       (fn) => useStore.subscribe((st, prev) => { if (prev.ready && st.data !== prev.data) fn(st.data, prev.data) }),
       () => useStore.getState().data,
+      () => (useStore.getState().data.settings.autoRates ? useStore.getState().refreshRates() : Promise.resolve()),
     )
   }, [ready])
 

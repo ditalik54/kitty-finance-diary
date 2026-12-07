@@ -1,4 +1,4 @@
-// Plain-text finance report for Telegram. Pure function: no Deno or network calls, so the app's tests can check it.
+// Plain-text finance report for Telegram. Pure function, so tests can check it.
 
 export type Cur = 'PLN' | 'EUR' | 'USD'
 export interface DebtLine { person: string; currency: Cur; amount: string }

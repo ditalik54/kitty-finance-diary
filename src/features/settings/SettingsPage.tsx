@@ -121,7 +121,7 @@ export function SettingsPage() {
           <Section title="Захист від випадкових змін" text="Щоб ніщо не додалося й не змінилося випадково.">
             <ProtectionSettings />
           </Section>
-          <Section title="Telegram" text="Резервні копії, повідомлення та статистика у вашому Telegram.">
+          <Section title="Telegram" text="Ваш власний бот: резервні копії, повідомлення та статистика у вашому Telegram. Без сервера.">
             <TelegramSettings />
           </Section>
           <Section title="Меми та звуки" text="Котики й мавпочка вискакують, коли записуєте зарплату, борг чи погашення.">

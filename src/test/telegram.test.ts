@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildStatsText, money, type Summary } from '../../supabase/functions/kitty-bot/stats'
+import { buildStatsText, money, type Summary } from '../lib/tgStats'
 import { buildBackup, buildSummary, describeChanges, onlyRatesChanged } from '../lib/telegram'
 import { parseBackup } from '../domain/backup'
 import { defaultCategories, defaultSettings } from '../domain/defaults'
