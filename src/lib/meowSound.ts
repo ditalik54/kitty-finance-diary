@@ -1,6 +1,9 @@
 /* Cat sounds for the memes, synthesised on the device with Web Audio: no audio files, nothing downloaded.
    Played as loud as a web page can (full gain, pushed through a compressor). The phone's own volume
-   buttons still set the ceiling: a web page cannot change the system volume. */
+   buttons still set the ceiling: a web page cannot change the system volume.
+   The sounds never interrupt the person's music: the page asks iOS for an "ambient" audio session
+   (mixes with other apps, like a game's sound effects), and the audio engine sleeps between sounds,
+   so the site never shows up as "Now Playing". */
 
 export type SoundKind = 'salary' | 'debt' | 'repay'
 
@@ -15,9 +18,7 @@ function audio(): AudioContext | null {
   if (ctx) return ctx
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!AC) return null
-  // iOS 17+: play like a media app, so the sound is heard even when the ring/silent switch is on.
-  const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession
-  if (session) try { session.type = 'playback' } catch { /* older iOS */ }
+  quietSession()
   ctx = new AC()
   const comp = ctx.createDynamicsCompressor()
   comp.threshold.value = -18
@@ -36,21 +37,36 @@ function audio(): AudioContext | null {
   return ctx
 }
 
-/** iOS only lets sound start inside a tap: wake the audio on the first touch, so later sounds can play. */
+/** iOS 16.4+: mix with other apps' audio instead of pausing it. */
+function quietSession() {
+  const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession
+  if (session) try { session.type = 'ambient' } catch { /* older iOS */ }
+  try {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = null
+      navigator.mediaSession.playbackState = 'none'
+    }
+  } catch { /* not supported */ }
+}
+
+let sleepTimer: ReturnType<typeof setTimeout> | null = null
+/** Puts the audio engine to sleep a moment after the last sound, so nothing keeps the audio session. */
+function sleepSoon(ms = 3500) {
+  if (sleepTimer) clearTimeout(sleepTimer)
+  sleepTimer = setTimeout(() => { if (ctx && ctx.state === 'running') void ctx.suspend() }, ms)
+}
+
+/** iOS only lets sound start inside a tap. Nothing is created when the app opens: the engine wakes
+    on a tap (only if meme sounds are on) and goes back to sleep a few seconds later. */
 export function primeAudioOnFirstTouch() {
+  quietSession()
   const wake = () => {
+    if (!soundEnabled()) return
     const c = audio()
     if (c && c.state !== 'running') void c.resume()
-    if (c) {
-      // A silent blip fully unlocks iOS audio.
-      const b = c.createBuffer(1, 1, 22050)
-      const s = c.createBufferSource()
-      s.buffer = b
-      s.connect(c.destination)
-      s.start()
-    }
+    sleepSoon()
   }
-  for (const ev of ['pointerdown', 'touchend', 'keydown'] as const) window.addEventListener(ev, wake, { passive: true })
+  for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, wake, { passive: true })
 }
 
 /** One "meow": a buzzy voice whose pitch and vowel sweep m-e-o-w. */
@@ -145,6 +161,7 @@ export function playMemeSound(kind: SoundKind) {
   const c = audio()
   if (!c) return
   if (c.state !== 'running') void c.resume()
+  sleepSoon(3500)
   const t = c.currentTime + 0.03
   if (kind === 'salary') {
     // Happy double meow and a coin.

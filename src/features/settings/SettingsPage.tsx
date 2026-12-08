@@ -269,7 +269,7 @@ function MemeSoundToggle() {
         checked={on}
         onChange={(v) => { setSoundEnabled(v); setOn(v); if (v) playMemeSound('salary') }}
         label="Звуки котиків"
-        description="Грають на повну гучність. Гучність телефона задається його кнопками."
+        description="Не зупиняють вашу музику. У беззвучному режимі iPhone не грають."
       />
       <div className="flex flex-wrap gap-2">
         {([['salary', 'Зарплата'], ['debt', 'Новий борг'], ['repay', 'Погашення']] as const).map(([k, l]) => (
