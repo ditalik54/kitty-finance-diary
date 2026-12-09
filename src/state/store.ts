@@ -1,6 +1,7 @@
 import { create } from 'zustand'
-import type { AppData, Category, Debt, IncomeExpenseTx, SalaryType, Settings, Transaction } from '../domain/types'
+import type { AppData, Category, Debt, IncomeExpenseTx, PlannedExpense, SalaryType, Settings, Transaction } from '../domain/types'
 import { buildSalaryTx } from '../domain/salary'
+import { buildPlannedPayment } from '../domain/planned'
 import { ADDED_CATEGORY_IDS, defaultCategories, defaultSettings, LEGACY_CATEGORY_NAMES } from '../domain/defaults'
 import { validateChange } from '../domain/ledger'
 import { demoData } from '../domain/demo'
@@ -42,6 +43,10 @@ interface Actions {
   syncNow(): Promise<void>
   refreshRates(): Promise<void>
   recordSalary(type: SalaryType): Promise<IncomeExpenseTx>
+  savePlanned(p: PlannedExpense): Promise<void>
+  deletePlanned(id: string): Promise<void>
+  /** Pays a planned expense now: an ordinary expense from its wallet, linked to the plan. */
+  payPlanned(id: string): Promise<IncomeExpenseTx>
   /** Reverts the most recent change (if it is still recent and nothing depends on it). */
   undoLast(): Promise<void>
   /** Opens the lock for a while; returns false on a wrong PIN. */
@@ -73,7 +78,7 @@ export const currentUserId = () => cloudUserId || deviceId
 let cloudUserId = ''
 export const setCloudUserId = (id: string) => { cloudUserId = id }
 
-const emptyData = (): AppData => ({ transactions: [], debts: [], categories: defaultCategories(), settings: defaultSettings() })
+const emptyData = (): AppData => ({ transactions: [], debts: [], planned: [], categories: defaultCategories(), settings: defaultSettings() })
 
 let adapter: StorageAdapter | null = null
 let deviceId = ''
@@ -144,6 +149,7 @@ export const useStore = create<State & Actions>((set, get) => {
     return {
       transactions: loaded.transactions ?? [],
       debts: loaded.debts ?? [],
+      planned: loaded.planned ?? [],
       categories: loaded.categories?.length
         ? loaded.categories.map((c) => ({ ...c, name: LEGACY_CATEGORY_NAMES[`${c.id}|${c.name}`] ?? c.name }))
         : base.categories,
@@ -234,6 +240,20 @@ export const useStore = create<State & Actions>((set, get) => {
     async recordSalary(type) {
       await guard()
       const tx = buildSalaryTx(get().data, type, currentUserId(), crypto.randomUUID())
+      await commit([{ type: 'put', store: 'transactions', value: tx }])
+      return tx
+    },
+
+    savePlanned: (p) => commit([{ type: 'put', store: 'planned', value: { ...p, updatedAt: Date.now() } }]),
+
+    // Payments already made stay in history as ordinary expenses.
+    deletePlanned: (id) => commit([{ type: 'delete', store: 'planned', id }]),
+
+    async payPlanned(id) {
+      await guard()
+      const p = get().data.planned.find((x) => x.id === id)
+      if (!p) throw new Error('Заплановану витрату не знайдено.')
+      const tx = buildPlannedPayment(get().data, p, crypto.randomUUID())
       await commit([{ type: 'put', store: 'transactions', value: tx }])
       return tx
     },

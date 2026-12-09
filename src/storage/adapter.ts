@@ -1,16 +1,17 @@
-import type { AppData, Category, Debt, Settings, Transaction } from '../domain/types'
+import type { AppData, Category, Debt, PlannedExpense, Settings, Transaction } from '../domain/types'
 
 /**
  * Persistence boundary. The app only talks to this interface, so a cloud
  * backend (with authentication) can be added later without touching the UI.
  */
-export type StoreName = 'transactions' | 'debts' | 'categories' | 'settings'
+export type StoreName = 'transactions' | 'debts' | 'categories' | 'settings' | 'planned'
 
 export type StoreRecord = {
   transactions: Transaction
   debts: Debt
   categories: Category
   settings: Settings
+  planned: PlannedExpense
 }
 
 export type Op =
@@ -30,7 +31,7 @@ export interface StorageAdapter {
 }
 
 export function applyOps(data: AppData, ops: Op[]): AppData {
-  const next: AppData = { ...data, transactions: [...data.transactions], debts: [...data.debts], categories: [...data.categories] }
+  const next: AppData = { ...data, transactions: [...data.transactions], debts: [...data.debts], categories: [...data.categories], planned: [...(data.planned ?? [])] }
   for (const op of ops) {
     if (op.store === 'settings') {
       if (op.type === 'put') next.settings = op.value as Settings

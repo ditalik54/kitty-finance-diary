@@ -25,6 +25,8 @@ import { ScanDocViewer, ScanExpense } from './features/scan/ScanExpense'
 import { UpdateBanner } from './components/layout/UpdateBanner'
 import { LockHost } from './features/protection/Lock'
 import { SalaryPage } from './features/salary/SalaryPage'
+import { PlannedPage } from './features/planned/PlannedPage'
+import { PlannedForm } from './features/planned/PlannedForm'
 import { CategoryManager } from './features/settings/CategoryManager'
 
 primeAudioOnFirstTouch()
@@ -63,6 +65,7 @@ function SheetHost() {
           case 'scanExpense': return <ScanExpense key={s.key} docType={s.docType} onClose={close} />
           case 'scanDoc': return <ScanDocViewer key={s.key} tx={s.tx} onClose={close} />
           case 'salaryEdit': return <SalaryEditForm key={s.key} tx={s.tx} onClose={close} />
+          case 'planned': return <PlannedForm key={s.key} plan={s.plan} onClose={close} />
         }
       })}
     </>
@@ -123,7 +126,7 @@ export default function App() {
     )
   }
 
-  const Page = { dashboard: Dashboard, salary: SalaryPage, wallets: WalletsPage, money: MoneyPage, exchange: ExchangePage, debts: DebtsPage, history: HistoryPage, preferences: SettingsPage }[route]
+  const Page = { dashboard: Dashboard, salary: SalaryPage, wallets: WalletsPage, money: MoneyPage, exchange: ExchangePage, debts: DebtsPage, planned: PlannedPage, history: HistoryPage, preferences: SettingsPage }[route]
   return (
     <>
       <Shell route={route}>

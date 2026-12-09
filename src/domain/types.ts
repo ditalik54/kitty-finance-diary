@@ -44,6 +44,8 @@ export interface IncomeExpenseTx extends BaseTx {
   salary?: SalaryMeta
   /** Present on expenses created from a scanned receipt or screenshot. */
   scan?: ScanMeta
+  /** Set when this expense pays a planned expense (period 'YYYY-MM' for monthly ones, 'once' otherwise). */
+  planned?: { id: string; period: string }
 }
 
 export type ScanDocType = 'receipt' | 'bank' | 'online'
@@ -186,9 +188,28 @@ export interface Settings {
   updatedAt: number
 }
 
+/** A planned expense: every month on a given day, or once on a given date. */
+export interface PlannedExpense {
+  id: string
+  title: string
+  amount: string
+  currency: Currency
+  categoryId: string
+  method: PaymentMethod
+  repeat: 'monthly' | 'once'
+  /** Day of the month for monthly ones (1–31; a short month uses its last day). */
+  day: number
+  /** Date for one-off ones ('' = no date). */
+  dueDate: ISODate | ''
+  note: string
+  createdAt: number
+  updatedAt: number
+}
+
 export interface AppData {
   transactions: Transaction[]
   debts: Debt[]
+  planned: PlannedExpense[]
   categories: Category[]
   settings: Settings
 }

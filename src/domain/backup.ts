@@ -1,6 +1,6 @@
 import { D } from '../lib/money'
 import { isValidISO } from '../lib/dates'
-import type { AppData, BackupFile, Category, Debt, Settings, Transaction } from './types'
+import type { AppData, BackupFile, Category, Debt, PlannedExpense, Settings, Transaction } from './types'
 import { CURRENCIES } from './types'
 import { defaultSettings } from './defaults'
 import { buildHistory } from './history'
@@ -50,6 +50,10 @@ function checkDebt(d: Record<string, unknown>): boolean {
     isCur(d.currency) && isStr(d.createdDate) && isValidISO(d.createdDate as string) && originOk
 }
 
+function checkPlanned(p: Record<string, unknown>): boolean {
+  return isStr(p.id) && isStr(p.title) && isNum(p.amount) && isCur(p.currency) && isStr(p.categoryId) && (p.repeat === 'monthly' || p.repeat === 'once')
+}
+
 /** Parses and validates a backup file. Throws an Error with a readable message. */
 export function parseBackup(text: string): AppData {
   let raw: unknown
@@ -68,6 +72,10 @@ export function parseBackup(text: string): AppData {
   if (badTx >= 0) throw new Error(`Транзакцію №${badTx + 1} у резервній копії пошкоджено.`)
   const badDebt = d.debts.findIndex((x) => !checkDebt(x as unknown as Record<string, unknown>))
   if (badDebt >= 0) throw new Error(`Борг №${badDebt + 1} у резервній копії пошкоджено.`)
+  // Planned expenses came later: older backups have none.
+  const plannedRaw = Array.isArray(d.planned) ? d.planned : []
+  const badPlan = plannedRaw.findIndex((p) => !checkPlanned(p as unknown as Record<string, unknown>))
+  if (badPlan >= 0) throw new Error(`Заплановану витрату №${badPlan + 1} у резервній копії пошкоджено.`)
   const cats = d.categories.filter((c): c is Category => !!c && isStr(c.id) && isStr(c.name) && (c.type === 'income' || c.type === 'expense'))
   const settings: Settings = { ...defaultSettings(), ...(d.settings ?? {}), id: 'settings', cloudSync: false }
   if (!isAvatar(settings.avatar)) settings.avatar = ''
@@ -75,6 +83,7 @@ export function parseBackup(text: string): AppData {
     transactions: d.transactions.map((t) => Object.assign({ note: '', updatedAt: t.createdAt }, t)) as Transaction[],
     debts: d.debts.map((x) => Object.assign({ description: '', dueDate: '', updatedAt: x.createdAt }, x)) as Debt[],
     categories: cats,
+    planned: plannedRaw.map((p) => Object.assign({ note: '', dueDate: '', day: 1, method: 'card' }, p)) as PlannedExpense[],
     settings,
   }
 }

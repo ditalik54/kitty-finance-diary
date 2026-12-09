@@ -41,6 +41,7 @@ export function demoData(now = new Date()): AppData {
   return {
     transactions,
     debts,
+    planned: [],
     categories: defaultCategories(),
     settings: { ...defaultSettings(), demoMode: true, monthlyBudget: '4500.00', rates: { USD: '3.98', EUR: '4.27' } },
   }

@@ -3,8 +3,8 @@ import type { AppData } from '../domain/types'
 import { applyOps, type Op, type StorageAdapter, type StoreName } from './adapter'
 
 const DB_NAME = 'kitty-finance-diary'
-const VERSION = 1
-const STORES: StoreName[] = ['transactions', 'debts', 'categories', 'settings']
+const VERSION = 2
+const STORES: StoreName[] = ['transactions', 'debts', 'categories', 'settings', 'planned']
 
 export class IndexedDbAdapter implements StorageAdapter {
   readonly kind = 'indexeddb' as const
@@ -28,15 +28,16 @@ export class IndexedDbAdapter implements StorageAdapter {
 
   async load(): Promise<Partial<AppData> | null> {
     const tx = this.db.transaction(STORES, 'readonly')
-    const [transactions, debts, categories, settings] = await Promise.all([
+    const [transactions, debts, categories, settings, planned] = await Promise.all([
       tx.objectStore('transactions').getAll(),
       tx.objectStore('debts').getAll(),
       tx.objectStore('categories').getAll(),
       tx.objectStore('settings').get('settings'),
+      tx.objectStore('planned').getAll(),
     ])
     await tx.done
-    if (!settings && !transactions.length && !debts.length && !categories.length) return null
-    return { transactions, debts, categories, settings }
+    if (!settings && !transactions.length && !debts.length && !categories.length && !planned.length) return null
+    return { transactions, debts, categories, settings, planned }
   }
 
   async commit(ops: Op[]): Promise<void> {
@@ -57,6 +58,7 @@ export class IndexedDbAdapter implements StorageAdapter {
     for (const t of data.transactions) void tx.objectStore('transactions').put(t)
     for (const d of data.debts) void tx.objectStore('debts').put(d)
     for (const c of data.categories) void tx.objectStore('categories').put(c)
+    for (const p of data.planned ?? []) void tx.objectStore('planned').put(p)
     void tx.objectStore('settings').put(data.settings)
     await tx.done
   }
@@ -94,7 +96,7 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   async commit(ops: Op[]) {
-    const cur = this.read() ?? ({ transactions: [], debts: [], categories: [], settings: undefined } as unknown as AppData)
+    const cur = this.read() ?? ({ transactions: [], debts: [], categories: [], planned: [], settings: undefined } as unknown as AppData)
     localStorage.setItem(LS_KEY, JSON.stringify(applyOps(cur, ops)))
   }
 
@@ -123,7 +125,7 @@ export class MemoryAdapter implements StorageAdapter {
     return this.data
   }
   async commit(ops: Op[]) {
-    const cur = this.data ?? ({ transactions: [], debts: [], categories: [], settings: undefined } as unknown as AppData)
+    const cur = this.data ?? ({ transactions: [], debts: [], categories: [], planned: [], settings: undefined } as unknown as AppData)
     this.data = applyOps(cur, ops)
   }
   async replaceAll(data: AppData) {

@@ -226,6 +226,7 @@ function describeTx(t: Transaction, data: AppData): string {
     case 'income':
     case 'expense':
       if (t.salary) return `${SALARY_LABELS[t.salary.type]}: ${amt(t.amount)} ${SYM[t.currency]}`
+      if (t.planned) return `Сплачено заплановану витрату: ${t.note} — ${amt(t.amount)} ${SYM[t.currency]}`
       return `${t.kind === 'income' ? 'Дохід' : 'Витрата'}: ${amt(t.amount)} ${SYM[t.currency]}${cat(t.categoryId) ? ` — ${cat(t.categoryId)}` : ''}`
     case 'exchange':
       return `Обмін: ${amt(t.fromAmount)} ${SYM[t.fromCurrency]} → ${amt(t.toAmount)} ${SYM[t.toCurrency]}`
@@ -261,12 +262,21 @@ export function describeChanges(before: AppData, after: AppData): string[] {
     else if (p.updatedAt !== d.updatedAt) out.push(`Змінено борг. ${debtLine(d)}`)
   }
   for (const d of before.debts) if (!nextDebt.has(d.id)) out.push(`Видалено борг. ${debtLine(d)}`)
+  const prevPlan = new Map((before.planned ?? []).map((p) => [p.id, p]))
+  const nextPlan = new Map((after.planned ?? []).map((p) => [p.id, p]))
+  const planLine = (p: AppData['planned'][number]) => `${p.title} — ${amt(p.amount)} ${SYM[p.currency]} (${p.repeat === 'monthly' ? 'щомісяця' : 'одноразово'})`
+  for (const p of after.planned ?? []) {
+    const o = prevPlan.get(p.id)
+    if (!o) out.push(`Нова запланована витрата. ${planLine(p)}`)
+    else if (o.updatedAt !== p.updatedAt) out.push(`Змінено заплановану витрату. ${planLine(p)}`)
+  }
+  for (const p of before.planned ?? []) if (!nextPlan.has(p.id)) out.push(`Видалено заплановану витрату. ${planLine(p)}`)
   return out
 }
 
 /** True when the change is only an automatic rate refresh: no backup or message for that. */
 export function onlyRatesChanged(before: AppData, after: AppData): boolean {
-  if (before.transactions !== after.transactions || before.debts !== after.debts || before.categories !== after.categories) return false
+  if (before.transactions !== after.transactions || before.debts !== after.debts || before.categories !== after.categories || before.planned !== after.planned) return false
   const strip = (s: AppData['settings']) => ({ ...s, rates: null, ratesDate: null, updatedAt: 0 })
   return JSON.stringify(strip(before.settings)) === JSON.stringify(strip(after.settings))
 }

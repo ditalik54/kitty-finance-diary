@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Coins, ArrowLeftRight, BookOpen, HandCoins, Home, MoreHorizontal, Plus, Settings, Wallet, ReceiptText, X, CheckCircle2, AlertCircle, Info } from 'lucide-react'
+import { Coins, ArrowLeftRight, BookOpen, HandCoins, Home, MoreHorizontal, Plus, Settings, Wallet, ReceiptText, CalendarClock, X, CheckCircle2, AlertCircle, Info } from 'lucide-react'
 import { Bow, Button, Decor, IconButton, Modal, cx } from '../ui'
 import { navigate, type Route } from '../../state/route'
 import { TOAST_MS, useUi } from '../../state/ui'
@@ -13,6 +13,7 @@ const NAV: { route: Route; label: string; short: string; icon: typeof Home }[] =
   { route: 'salary', label: 'Зарплата', short: 'Зарплата', icon: Coins },
   { route: 'wallets', label: 'Гаманці', short: 'Гаманці', icon: Wallet },
   { route: 'money', label: 'Витрати та доходи', short: 'Витрати', icon: ReceiptText },
+  { route: 'planned', label: 'Заплановані витрати', short: 'Плани', icon: CalendarClock },
   { route: 'exchange', label: 'Обмін валют', short: 'Обмін', icon: ArrowLeftRight },
   { route: 'debts', label: 'Борги', short: 'Борги', icon: HandCoins },
   { route: 'history', label: 'Історія транзакцій', short: 'Історія', icon: BookOpen },
@@ -41,7 +42,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const open = useUi((s) => s.open)
   const demo = useStore((s) => s.data.settings.demoMode)
   const storageKind = useStore((s) => s.storageKind)
-  const mobileMain: Route[] = ['dashboard', 'salary', 'money', 'exchange', 'debts']
+  const mobileMain: Route[] = ['dashboard', 'salary', 'money', 'planned', 'exchange', 'debts']
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
@@ -96,7 +97,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
 
       {/* Mobile bottom navigation */}
       <nav aria-label="Головне меню" className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/92 backdrop-blur-md border-t border-line safe-bottom">
-        <div className="grid grid-cols-6 px-0.5 pt-1.5">
+        <div className="grid grid-cols-7 px-0.5 pt-1.5">
           {NAV.filter((n) => mobileMain.includes(n.route)).map((n) => (
             <a key={n.route} href={`#${n.route}`} onClick={(e) => { e.preventDefault(); navigate(n.route) }} aria-current={route === n.route ? 'page' : undefined} className={cx('flex flex-col items-center gap-0.5 min-h-12 justify-center rounded-xl text-[10.5px] font-semibold min-w-0', route === n.route ? 'text-rose' : 'text-muted')}>
               <n.icon size={21} strokeWidth={route === n.route ? 2.1 : 1.7} />
@@ -134,6 +135,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
               { label: 'Обмін валют', run: () => open({ kind: 'exchange' }) },
               { label: 'Погасити борг', run: () => open({ kind: 'repay' }) },
               { label: 'Новий борг', run: () => open({ kind: 'debt' }) },
+              { label: 'Запланована витрата', run: () => open({ kind: 'planned' }) },
               { label: 'Поповнити гаманець', run: () => open({ kind: 'walletMove', mode: 'deposit', currency: 'PLN' }) },
               { label: 'Зняти кошти', run: () => open({ kind: 'walletMove', mode: 'withdrawal', currency: 'PLN' }) },
               { label: 'Скоригувати баланс', run: () => open({ kind: 'walletMove', mode: 'adjustment', currency: 'PLN' }) },

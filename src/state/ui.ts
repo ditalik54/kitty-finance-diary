@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { useStore } from './store'
 import type { ReceiptGuess } from '../domain/receipt'
-import type { Currency, Debt, DebtDirection, DebtPaymentTx, ExchangeTx, IncomeExpenseTx, AdjustmentTx, WalletMoveTx, SalaryType, ScanDocType } from '../domain/types'
+import type { Currency, Debt, DebtDirection, DebtPaymentTx, ExchangeTx, IncomeExpenseTx, AdjustmentTx, WalletMoveTx, PlannedExpense, SalaryType, ScanDocType } from '../domain/types'
 
 export type Sheet =
   | { kind: 'incomeExpense'; mode: 'income' | 'expense'; tx?: IncomeExpenseTx }
@@ -15,6 +15,7 @@ export type Sheet =
   | { kind: 'scanExpense'; docType?: ScanDocType }
   | { kind: 'scanDoc'; tx: IncomeExpenseTx }
   | { kind: 'salaryEdit'; tx: IncomeExpenseTx }
+  | { kind: 'planned'; plan?: PlannedExpense }
 
 export interface ConfirmRequest {
   title: string
