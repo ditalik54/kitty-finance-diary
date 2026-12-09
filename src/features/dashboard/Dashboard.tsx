@@ -70,21 +70,21 @@ export function Dashboard() {
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <p className="text-[13px] font-semibold text-muted">Загальний баланс у {s.dashboardCurrency}</p>
         </div>
-        <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-          <p className="num font-sans font-semibold tracking-[-0.02em] text-[clamp(34px,8vw,52px)] leading-[1.05]" data-testid="total-balance">
-            {f.money(total, s.dashboardCurrency)}
-          </p>
-          {planned.unpaid.length > 0 && (
-            <button type="button" onClick={() => navigate('planned')} className="ml-auto text-right text-[11px] leading-[1.35] text-muted hover:text-rose pb-1" data-testid="planned-left-dash" title="Заплановані витрати">
-              <span className="block">Заплановані: <span className="num font-semibold text-[#c0476a] dark:text-[#ff9fb8]">{f.money(plannedHere.negated(), s.dashboardCurrency, { sign: true })}</span></span>
-              <span className="block">Лишиться: <span className="num font-semibold text-ink">{f.money(total.minus(plannedHere), s.dashboardCurrency)}</span></span>
-            </button>
-          )}
-        </div>
-        {debts.iOwePln.greaterThan(0) && (
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[14px]" data-testid="after-debts">
-            <span className="num font-semibold text-[17px] text-[#c0476a] dark:text-[#ff9fb8]" title="Сума моїх непогашених боргів">{f.money(iOweHere.negated(), s.dashboardCurrency, { sign: true })}</span>
-          </p>
+        <p className="num font-sans font-semibold tracking-[-0.02em] text-[clamp(34px,8vw,52px)] leading-[1.05]" data-testid="total-balance">
+          {f.money(total, s.dashboardCurrency)}
+        </p>
+        {(debts.iOwePln.greaterThan(0) || planned.unpaid.length > 0) && (
+          <div className="mt-2 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            {debts.iOwePln.greaterThan(0) && (
+              <p className="num font-semibold text-[17px] text-[#c0476a] dark:text-[#ff9fb8]" data-testid="after-debts" title="Сума моїх непогашених боргів">{f.money(iOweHere.negated(), s.dashboardCurrency, { sign: true })}</p>
+            )}
+            {planned.unpaid.length > 0 && (
+              <button type="button" onClick={() => navigate('planned')} className="ml-auto text-right text-[11px] leading-[1.35] text-muted hover:text-rose" data-testid="planned-left-dash" title="Заплановані витрати">
+                <span className="block">Заплановані: <span className="num font-semibold text-[#c0476a] dark:text-[#ff9fb8]">{f.money(plannedHere.negated(), s.dashboardCurrency, { sign: true })}</span></span>
+                <span className="block">Лишиться: <span className="num font-semibold text-ink">{f.money(total.minus(plannedHere), s.dashboardCurrency)}</span></span>
+              </button>
+            )}
+          </div>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
           <span className="num">USD {formatNumber(rates.USD, f.locale)} · EUR {formatNumber(rates.EUR, f.locale)}</span>
