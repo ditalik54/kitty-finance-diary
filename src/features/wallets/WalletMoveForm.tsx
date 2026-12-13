@@ -3,7 +3,7 @@ import { Button, Field, Modal, Segmented, useFmt } from '../../components/ui'
 import { CurrencyPicker, FormError, useRecordId, useSubmit } from '../common'
 import { useStore } from '../../state/store'
 import { useUi } from '../../state/ui'
-import { D, parseAmount, toMoney, validateAmount } from '../../lib/money'
+import { D, parseAmount, toMoney, toRate, validateAmount } from '../../lib/money'
 import { isValidISO, today } from '../../lib/dates'
 import { useBigAmountCheck } from '../protection/Lock'
 import { computeBalances } from '../../domain/ledger'
@@ -23,6 +23,7 @@ export function WalletMoveForm({ mode: initialMode, currency: initialCurrency, t
   const [amount, setAmount] = useState(tx && tx.kind !== 'adjustment' ? tx.amount : '')
   const [date, setDate] = useState(tx?.date ?? today())
   const [note, setNote] = useState(tx?.note ?? '')
+  const [asExpense, setAsExpense] = useState(!tx)
   const [touched, setTouched] = useState(false)
   const { saving, error, run } = useSubmit()
 
@@ -53,6 +54,19 @@ export function WalletMoveForm({ mode: initialMode, currency: initialCurrency, t
       if (added && changed && !(await bigOk(added, currency))) return
       const now = Date.now()
       const common = { id, currency, date, note: note.trim(), createdAt: tx?.createdAt ?? now, updatedAt: now }
+      if (mode === 'adjustment' && asExpense && !tx && delta!.isNegative()) {
+        // Money that went on expenses nobody wrote down: one expense for the gap, so monthly spending stays honest.
+        const cats = data.categories.filter((c) => c.type === 'expense')
+        const cat = cats.find((c) => c.id === 'exp-other') ?? cats.find((c) => c.name === 'Інше') ?? cats[0]
+        await save({
+          ...common, kind: 'expense', amount: toMoney(delta!.negated()), note: note.trim() || 'Незаписані витрати',
+          rateToPln: currency === 'PLN' ? '1' : toRate(data.settings.rates[currency]), categoryId: cat?.id ?? '', method: 'card',
+          details: `Коригування балансу до ${f.money(parsed!, currency)}`,
+        })
+        toast('Записано незаписані витрати')
+        onClose()
+        return
+      }
       if (mode === 'adjustment') await save({ ...common, kind: 'adjustment', delta: toMoney(delta!) })
       else await save({ ...common, kind: mode, amount: toMoney(parsed!) })
       toast(tx ? 'Зміни збережено' : mode === 'deposit' ? 'Кошти додано' : mode === 'withdrawal' ? 'Зняття записано' : 'Баланс скориговано')
@@ -83,7 +97,7 @@ export function WalletMoveForm({ mode: initialMode, currency: initialCurrency, t
         </p>
         {mode === 'adjustment' ? (
           <Field
-            label="Правильний баланс"
+            label="Скільки зараз є насправді"
             error={touched ? err : null}
             hint={delta && !delta.isZero() ? `Буде записано коригування ${f.money(delta, currency, { sign: true })}` : 'Введіть баланс, який у вас насправді'}
           >
@@ -94,7 +108,16 @@ export function WalletMoveForm({ mode: initialMode, currency: initialCurrency, t
             {(fid) => <input id={fid} className="field num text-[20px] font-semibold" inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={touched && !!err} />}
           </Field>
         )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {mode === 'adjustment' && !tx && delta?.isNegative() && (
+          <label className="flex items-start gap-3 rounded-2xl border border-line p-3.5 cursor-pointer">
+            <input type="checkbox" className="mt-0.5 w-5 h-5 accent-[var(--rose)] flex-none" checked={asExpense} onChange={(e) => setAsExpense(e.target.checked)} />
+            <span className="text-[14px]">
+              <b className="block">Записати різницю як витрату</b>
+              <span className="text-muted">«Незаписані витрати» {f.money(delta.negated(), currency)}: потрапить у витрати місяця та статистику.</span>
+            </span>
+          </label>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 [&>*]:min-w-0">
           <Field label="Дата" error={touched ? dateErr : null}>
             {(fid) => <input id={fid} type="date" className="field" value={date} onChange={(e) => setDate(e.target.value)} />}
           </Field>
@@ -102,7 +125,7 @@ export function WalletMoveForm({ mode: initialMode, currency: initialCurrency, t
             {(fid) => <input id={fid} className="field" value={note} maxLength={120} placeholder={mode === 'deposit' ? 'напр. Переказ заощаджень' : mode === 'withdrawal' ? 'напр. Зняття готівки' : 'напр. Перерахунок готівки'} onChange={(e) => setNote(e.target.value)} />}
           </Field>
         </div>
-        <p className="text-[13px] text-faint">Поповнення, зняття та коригування змінюють лише гаманець. Вони не враховуються як доходи чи витрати.</p>
+        {!(mode === 'adjustment' && !tx && delta?.isNegative() && asExpense) && <p className="text-[13px] text-faint">Поповнення, зняття та коригування змінюють лише гаманець. Вони не враховуються як доходи чи витрати.</p>}
         <button type="submit" hidden />
       </form>
       <FormError error={error} />
