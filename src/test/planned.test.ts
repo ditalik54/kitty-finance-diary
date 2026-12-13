@@ -65,3 +65,20 @@ describe('planned expenses', () => {
     expect(describeChanges(before, S().data)).toEqual(['Видалено заплановану витрату. Ноутбук — 9000.00 zł (одноразово)'])
   })
 })
+
+describe('overall balance check', () => {
+  it('an expense may take one wallet below zero while the total stays positive', async () => {
+    const { validateChange } = await import('../domain/ledger')
+    const { defaultCategories, defaultSettings } = await import('../domain/defaults')
+    const base = { transactions: [], debts: [], planned: [], categories: defaultCategories(1), settings: { ...defaultSettings(), rates: { USD: '4.00', EUR: '4.25' } } } as never as import('../domain/types').AppData
+    const before = { ...base, transactions: [
+      { id: 'd1', kind: 'deposit', currency: 'PLN', amount: '624.00', date: '2026-12-01', note: '', createdAt: 1, updatedAt: 1 },
+      { id: 'd2', kind: 'deposit', currency: 'EUR', amount: '2097.00', date: '2026-12-01', note: '', createdAt: 1, updatedAt: 1 },
+    ] } as never as import('../domain/types').AppData
+    const exp = { id: 'e1', kind: 'expense', currency: 'PLN', amount: '984.00', rateToPln: '1', categoryId: 'x', method: 'card', details: '', date: '2026-12-02', note: '', createdAt: 2, updatedAt: 2 }
+    const after = { ...before, transactions: [...before.transactions, exp] } as never as import('../domain/types').AppData
+    expect(validateChange(before, after)).toBeNull()
+    const huge = { ...before, transactions: [...before.transactions, { ...exp, amount: '99999.00' }] } as never as import('../domain/types').AppData
+    expect(validateChange(before, huge)).toMatch(/загальному балансі/)
+  })
+})

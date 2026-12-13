@@ -39,8 +39,8 @@ describe('Kitty Finance Diary — spec scenarios', () => {
     await S().saveTransaction({ ...base(), id: 'exp1', kind: 'expense', currency: 'PLN', amount: '0.10', rateToPln: '1', categoryId: 'exp-groceries', method: 'card', details: '' })
     expect(bal().PLN).toBe('1000.20') // 1000.10 + 0.20 - 0.10, no float drift
     await expect(
-      S().saveTransaction({ ...base(), kind: 'expense', currency: 'EUR', amount: '999.00', rateToPln: '4.25', categoryId: 'exp-shopping', method: 'card', details: '' }),
-    ).rejects.toThrow(/Недостатньо коштів у гаманці EUR/)
+      S().saveTransaction({ ...base(), kind: 'expense', currency: 'EUR', amount: '9999.00', rateToPln: '4.25', categoryId: 'exp-shopping', method: 'card', details: '' }),
+    ).rejects.toThrow(/Недостатньо коштів на загальному балансі/)
     expect(bal().EUR).toBe('300.20')
   })
 
@@ -118,8 +118,9 @@ describe('Kitty Finance Diary — spec scenarios', () => {
     expect(bal().PLN).toBe('3092.20')
     await S().saveTransaction({ ...(S().data.transactions.find((t) => t.id === "ex-usd") as Extract<Transaction, { kind: "exchange" }>), fromAmount: '400.00', toAmount: '1584.00', rate: '3.96' } as Transaction)
     expect(bal()).toMatchObject({ PLN: '2696.20', USD: '400.00' })
-    // deleting the USD deposit would push USD negative
-    await expect(S().deleteTransaction('dep-usd')).rejects.toThrow(/гаманці USD/)
+    // an expense bigger than all wallets together is refused
+    await expect(S().saveTransaction({ ...exp, amount: '99999.00' })).rejects.toThrow(/загальному балансі/)
+    expect(bal().PLN).toBe('2696.20')
     await S().deleteTransaction('exp1')
     expect(bal().PLN).toBe('2796.30')
     // deleting a debt removes its repayments too

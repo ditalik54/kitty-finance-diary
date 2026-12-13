@@ -48,9 +48,6 @@ export function IncomeExpenseForm({ mode: initialMode, tx, onClose }: { mode: 'i
     run(async () => {
       setTouched(true)
       if (Object.values(errors).some(Boolean)) throw new Error('Перевірте виділені поля.')
-      if (mode === 'expense' && parsed!.greaterThan(available)) {
-        throw new Error(`Недостатньо коштів у гаманці ${currency}. Доступно: ${f.money(available, currency)}.`)
-      }
       if (mode === 'income' && (!tx || tx.amount !== toMoney(parsed!) || tx.currency !== currency) && !(await bigOk(parsed!, currency))) return
       const now = Date.now()
       const record: IncomeExpenseTx = {

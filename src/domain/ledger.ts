@@ -100,17 +100,33 @@ export function debtState(debt: Debt, transactions: Transaction[], onDate: ISODa
 
 /**
  * Checks a proposed new state against the current one.
- * - A wallet may not end up negative because of this change.
- *   (If it was already negative before, the change may not make it worse.)
+ * - The overall balance (all wallets in PLN at the saved NBP rates) may not end up negative
+ *   because of this change. One wallet may dip below zero while the others cover it.
+ *   (If the total was already negative before, the change may not make it worse.)
  * - A debt may never be repaid beyond its total.
  */
+/** All wallets together, in PLN at the saved rates. */
+export function totalPln(data: AppData): Decimal {
+  const b = computeBalances(data)
+  const rate = (c: Currency) => (c === 'PLN' ? D(1) : D(data.settings.rates[c] || 0))
+  return CURRENCIES.reduce((a, c) => a.plus(b[c].times(rate(c))), ZERO)
+}
+
 export function validateChange(before: AppData, after: AppData): string | null {
-  const b0 = computeBalances(before)
-  const b1 = computeBalances(after)
-  for (const c of CURRENCIES) {
-    if (b1[c].isNegative() && b1[c].lessThan(b0[c])) {
-      return `Недостатньо коштів у гаманці ${c}. Баланс став би ${b1[c].toFixed(2)} ${c}.`
+  // An exchange still needs the money in the wallet it sells from.
+  const prev = new Map(before.transactions.map((t) => [t.id, t]))
+  const sold = new Set(after.transactions.filter((t) => t.kind === 'exchange' && prev.get(t.id) !== t).map((t) => (t as Extract<Transaction, { kind: 'exchange' }>).fromCurrency))
+  if (sold.size) {
+    const b0 = computeBalances(before)
+    const b1 = computeBalances(after)
+    for (const c of sold) {
+      if (b1[c].isNegative() && b1[c].lessThan(b0[c])) return `Недостатньо коштів у гаманці ${c}. Баланс став би ${b1[c].toFixed(2)} ${c}.`
     }
+  }
+  const t0 = totalPln(before)
+  const t1 = totalPln(after)
+  if (t1.isNegative() && t1.lessThan(t0)) {
+    return `Недостатньо коштів на загальному балансі. Він став би ${t1.toFixed(2)} PLN.`
   }
   for (const debt of after.debts) {
     const s = debtState(debt, after.transactions)

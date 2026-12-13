@@ -80,7 +80,6 @@ export function RepayForm({ debtId: d0, tx, onClose }: { debtId?: string; tx?: D
       if (Object.values(errs).some(Boolean)) throw new Error('Перевірте виділені поля.')
       if (pAmount!.greaterThan(st!.remaining)) throw new Error(`Залишок боргу лише ${f.money(st!.remaining, debt!.currency)}.`)
       const wAmt = parseAmount(effWalletAmount)!
-      if (!incoming && wAmt.greaterThan(balances[wallet])) throw new Error(`Недостатньо коштів у гаманці ${wallet}. Доступно: ${f.money(balances[wallet], wallet)}.`)
       const now = Date.now()
       await save({
         id, kind: 'debt_payment', debtId: debt!.id, walletCurrency: wallet, walletAmount: toMoney(wAmt), debtAmount: toMoney(pAmount!),
